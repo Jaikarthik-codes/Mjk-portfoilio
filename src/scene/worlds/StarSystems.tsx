@@ -3,8 +3,9 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { content } from '../../data/content'
 import { rig } from '../../journey/rig'
-import { openProject } from '../../journey/warp'
+import { openSystem } from '../../journey/warp'
 import { useStore } from '../../store/useStore'
+import { KIND_LABEL, planetSummary } from '../../data/describe'
 import { moveTooltip } from '../../ui/tooltipAnchor'
 import { GALAXY_SHAPE } from '../config'
 import { clock } from '../frame'
@@ -41,24 +42,24 @@ const LINE_LIT = '#E6EEFF'
 const DOT_SIZE = 3.6
 
 /**
- * The Projects section's star systems: one per project, sitting on the spiral
- * galaxy's arms and turning with it. Each has a star (drawn like the hero
- * stars among the particles), one planet per technology the project uses,
+ * The Worlds chapter's planetary systems (content.systems), sitting on the
+ * spiral galaxy's arms and turning with it. Each has a star (drawn like the
+ * hero stars among the particles), its real planets,
  * and, drawn crisply on top in the overlay (see overlay.tsx), its orbits and
  * a thin marker ring.
  *
  * From across the galaxy the planets are coloured dots; warp in and they
  * become small lit worlds circling their star.
  *
- * Point at a system to see the project's name; click (or tap) it to warp in.
- * While visiting, point at a planet to see which technology it is.
+ * Point at a system to see its name; click (or tap) it to fly in. While
+ * visiting, point at a planet to see what kind of world it is.
  */
 export function StarSystems() {
   const camera = useThree((state) => state.camera) as THREE.PerspectiveCamera
   const size = useThree((state) => state.size)
   const quality = useStore((state) => state.quality)
 
-  const systems = useMemo(() => layoutSystems(content.projects), [])
+  const systems = useMemo(() => layoutSystems(content.systems), [])
   const planets = useMemo(
     () =>
       systems.flatMap((system) =>
@@ -204,7 +205,7 @@ export function StarSystems() {
       // Fingers are less precise than a cursor, so taps get a bigger target.
       const reach = systemReach.map((r) => r * (pointer.type === 'touch' ? 1.3 : 1))
       const index = nearest(systemScreen, event.clientX, event.clientY, reach)
-      if (index >= 0) openProject(index)
+      if (index >= 0) openSystem(index)
     }
     window.addEventListener('click', onClick)
     return () => window.removeEventListener('click', onClick)
@@ -214,7 +215,7 @@ export function StarSystems() {
     const state = live.current
     const store = useStore.getState()
     const time = clock.time
-    const active = store.activeProject
+    const active = store.activeSystem
 
     // While visiting, the systems are always there; otherwise only while the galaxy has formed.
     const visible = active !== null ? 1 : galaxyVisibility(rig.morph)
@@ -291,7 +292,7 @@ export function StarSystems() {
       })
       const hovered = state.browsing && canHover ? nearest(systemScreen, cursorX, cursorY, systemReach) : -1
       hoveringSystem = hovered >= 0
-      litSystem = hovered >= 0 ? hovered : visible > 0.3 ? (store.listProject ?? -1) : -1
+      litSystem = hovered >= 0 ? hovered : visible > 0.3 ? (store.listSystem ?? -1) : -1
     } else if (store.panelVisible && rig.warp > 0.95) {
       // Visiting a system: point at its planets.
       planets.forEach(({ system, planet }, i) => {
@@ -346,7 +347,12 @@ export function StarSystems() {
       planetMaterial.uniforms.uHighlight.value = systemIndex
       planetMaterial.uniforms.uHighlightSub.value = planetIndex
       store.setLitPlanet(planetIndex)
-      store.setTooltip({ eyebrow: 'Planet', title: planet.tech, tone: planet.color })
+      store.setTooltip({
+        eyebrow: KIND_LABEL[planet.info.kind],
+        title: planet.info.name,
+        hint: planetSummary(planet.info),
+        tone: planet.color,
+      })
     } else {
       // A whole system, or nothing.
       starMaterial.uniforms.uHighlight.value = systemIndex
@@ -359,15 +365,15 @@ export function StarSystems() {
       store.setTooltip(
         system
           ? {
-              eyebrow: `Star system ${String(systemIndex + 1).padStart(2, '0')}`,
-              title: system.project.title,
-              hint: pointer.type === 'touch' ? 'Tap to warp in' : 'Click to warp in',
+              eyebrow: `${system.info.star} · ${system.info.distance}`,
+              title: system.info.name,
+              hint: pointer.type === 'touch' ? 'Tap to fly in' : 'Click to fly in',
               tone: system.color,
             }
           : null,
       )
     }
-    store.setLitProject(planet ? null : system ? systemIndex : null)
+    store.setLitSystem(planet ? null : system ? systemIndex : null)
   }
 
   /** Shows the hand cursor while over a clickable system. */

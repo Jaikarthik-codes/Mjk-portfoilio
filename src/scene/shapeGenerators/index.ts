@@ -23,7 +23,7 @@ export interface BuildShapesOptions {
   name: NameLayout
   /** Where the constellations are (the star field is spread around them). */
   constellations: ConstellationField
-  /** Distance the Skills camera sits from the field, for spreading the far stars wider. */
+  /** Distance the sky camera sits from the field, for spreading the far stars wider. */
   fieldDistance: number
 }
 
@@ -45,7 +45,7 @@ export interface ParticleShapes {
  * Most shapes are sampled from their reference image (see look/sampleImage.ts):
  * more particles where the image is brighter, each taking its colour from its
  * pixel. The name is the stardust image with most of its particles moved into
- * the letters; the Skills star field is spread out procedurally.
+ * the letters; the sky's star field is spread out procedurally.
  *
  * Each shape gets its own seeded random stream, so tweaking one shape never
  * reshuffles the others.

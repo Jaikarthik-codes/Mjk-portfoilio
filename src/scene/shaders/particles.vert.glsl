@@ -13,7 +13,7 @@
 //  The shapes (see SHAPES in scene/config.ts), all sampled from the reference
 //  images except the name and the star field:
 //    0 the name (in the stardust)   1 nebula A   2 nebula B
-//    3 the Skills star field        4 the galaxy  5 the supernova
+//    3 the sky's star field         4 the galaxy  5 the supernova
 //
 //  Each particle also has a fixed class — 2% heroes (the brightest stars, some
 //  with diffraction spikes), 13% medium stars, 85% faint dust — and keeps its
@@ -63,7 +63,7 @@ uniform float uMaxPointSize;                  // the GPU's largest point
 uniform vec3  uFocusCenter;                   // where the system is
 uniform float uFocusRadius;                   // how big a space to clear around it
 uniform float uFocus;                         // 0 = not visiting, 1 = arrived
-// The star systems (one per project) clear a small pocket in the galaxy's dust,
+// The planetary systems clear a small pocket in the galaxy's dust,
 // so they stand out from across it. xyz = centre in the flat galaxy, w = radius.
 #define MAX_SYSTEMS 12
 uniform vec4  uSystems[MAX_SYSTEMS];
@@ -73,7 +73,7 @@ uniform int   uSystemCount;
 // `position` (declared by three.js) holds the particle's place in the NAME shape.
 attribute vec3 aNebulaA;            // … its place in nebula A
 attribute vec3 aNebulaB;            // … in nebula B
-attribute vec3 aField;              // … in the Skills star field
+attribute vec3 aField;              // … in the sky's star field
 attribute vec3 aGalaxy;             // … in the galaxy (flat, before spin and tilt)
 attribute vec3 aNova;               // … in the supernova
 // Its colour in each shape (linear light; heroes can go above 1, which is

@@ -83,7 +83,7 @@ export function useJourney(mainRef: RefObject<HTMLElement | null>) {
       })
     }, main)
 
-    // Opened with a link to a section (e.g. /#projects)? The browser looks for
+    // Opened with a link to a section (e.g. /#worlds)? The browser looks for
     // that anchor before React has drawn the page and gives up, so jump to it here.
     const target = decodeURIComponent(window.location.hash.slice(1))
     if ((SECTION_IDS as readonly string[]).includes(target)) {
@@ -116,7 +116,7 @@ export function useIntro() {
     if (!ready) return
 
     // Skip the show and go straight to the finished state if the visitor
-    // arrived part-way down the page (a reload, or a link to #projects), or
+    // arrived part-way down the page (a reload, or a link to #worlds), or
     // has asked their system for reduced motion.
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (calm || window.scrollY > window.innerHeight * 0.2) {

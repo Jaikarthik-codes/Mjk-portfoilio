@@ -7,8 +7,9 @@ import { Scene } from './scene/Scene'
 import { useStore } from './store/useStore'
 import { ConstellationTitles } from './ui/ConstellationTitles'
 import { DebugHud } from './ui/DebugHud'
+import { ImageCaption } from './ui/ImageCaption'
 import { Overlay } from './ui/Overlay'
-import { ProjectPanel } from './ui/ProjectPanel'
+import { SystemPanel } from './ui/SystemPanel'
 import { SectionNav } from './ui/SectionNav'
 import { Tooltip } from './ui/Tooltip'
 
@@ -18,7 +19,7 @@ const DEBUG = new URLSearchParams(window.location.search).has('debug')
 
 export default function App() {
   // The particle name is drawn with this font, so the scene waits for it.
-  const fontReady = useFontReady(NAME_FONT, content.name.toUpperCase())
+  const fontReady = useFontReady(NAME_FONT, content.title.toUpperCase())
   // … and for the five reference images the gas and particles are made from.
   const quality = useStore((state) => state.quality)
   const references = useReferenceImages(QUALITY[quality].sampleSize)
@@ -34,13 +35,14 @@ export default function App() {
       </div>
 
       <ConstellationTitles />
+      <ImageCaption />
       <SectionNav />
       {/* The real content. Scrolling through it drives the scene. */}
       <Overlay />
 
       {/* The label beside stars and planets, and the panel a warp opens. */}
       <Tooltip />
-      <ProjectPanel />
+      <SystemPanel />
 
       {DEBUG && <DebugHud />}
     </>

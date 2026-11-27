@@ -8,10 +8,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     rolldownOptions: {
-      // Three pages: the site itself, /simple (plain HTML, no 3D) and /lab (the look test bench).
+      // Three pages: the site itself, /text (the same story as plain HTML, no 3D) and /lab (the look test bench).
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        simple: fileURLToPath(new URL('./simple/index.html', import.meta.url)),
+        text: fileURLToPath(new URL('./text/index.html', import.meta.url)),
         lab: fileURLToPath(new URL('./lab/index.html', import.meta.url)),
       },
     },

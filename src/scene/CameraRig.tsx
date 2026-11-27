@@ -10,7 +10,7 @@ import { clock } from './frame'
 import { GALAXY_NORMAL } from './galaxyFrame'
 import { distanceToFit, getNameLayout } from './nameLayout'
 import { pointer } from './pointer'
-import { layoutSystems, systemWorldPosition } from './projects/systemLayout'
+import { layoutSystems, systemWorldPosition } from './worlds/systemLayout'
 import { layoutConstellations } from './shapeGenerators/constellationLayout'
 
 const { lerp, damp, clamp } = THREE.MathUtils
@@ -57,7 +57,7 @@ export const cameraView = {
  *
  * Normally it follows the scroll: GSAP moves `rig.camera` from 0 to 4 (one pose per section), a whole
  * number means "sit exactly in that section's pose", 1.5 means "halfway from
- * the About pose to the Skills pose", and each frame this blends the two
+ * the Remnants pose to the Sky pose", and each frame this blends the two
  * neighbouring poses.
  *
  * During a warp, `rig.warp` blends that scroll pose with a close-up "focus"
@@ -74,7 +74,7 @@ export function CameraRig() {
     const built = getCameraPoses(
       portrait,
       getNameLayout(portrait),
-      layoutConstellations(content.skills, portrait),
+      layoutConstellations(content.constellations, portrait),
     )
     // Work out each pose's distance once, here, rather than every frame.
     return built.map((pose) => ({
@@ -83,15 +83,15 @@ export function CameraRig() {
     }))
   }, [aspect, portrait])
 
-  const systems = useMemo(() => layoutSystems(content.projects), [])
+  const systems = useMemo(() => layoutSystems(content.systems), [])
   const framing = useMemo(() => getFocusFraming(portrait), [portrait])
 
   // The direction the camera views every system from: on the same side as the
-  // Projects pose (so the warp does not swing around), raised to look down
+  // Worlds pose (so the warp does not swing around), raised to look down
   // onto the orbits at FOCUS_ELEVATION.
   const focusDirection = useMemo(() => {
-    const projects = poses[3]
-    const fromPose = directionFromAngles(projects.azimuth, projects.elevation, new THREE.Vector3())
+    const worlds = poses[3]
+    const fromPose = directionFromAngles(worlds.azimuth, worlds.elevation, new THREE.Vector3())
     const flat = fromPose.clone().addScaledVector(GALAXY_NORMAL, -fromPose.dot(GALAXY_NORMAL))
     // Seen straight on there is no "side" to lean toward: pick one.
     if (flat.lengthSq() < 1e-6) flat.set(0, 1, 0).addScaledVector(GALAXY_NORMAL, -GALAXY_NORMAL.y)

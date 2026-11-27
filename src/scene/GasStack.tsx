@@ -17,7 +17,7 @@ const FAR_PLANE = 3.2
 const FIELD_BLUR = 2.4
 /** How much the gas behind the name is darkened, so the letters stay readable. */
 const NAME_SHADE = 0.58
-/** The same behind the contact links, in the middle of the supernova. */
+/** The same behind the closing words, in the middle of the supernova. */
 const LINKS_SHADE = 0.4
 
 interface Stage {
@@ -93,7 +93,7 @@ export function GasStack({ references }: { references: ReferenceImages }) {
       stage.far.uniforms.uShadeAmount.value = NAME_SHADE
     }
 
-    // … and the supernova's, around its focus point, behind the contact links.
+    // … and the supernova's, around its focus point, behind the closing words.
     const nova = stages[SHAPE_INDEX.nova]
     const focus = STAGES.nova.focus ?? [0.5, 0.5]
     for (const material of [nova.near, nova.far]) {

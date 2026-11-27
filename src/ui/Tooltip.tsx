@@ -8,7 +8,7 @@ import { registerTooltip } from './tooltipAnchor'
  * tooltipAnchor.ts).
  *
  * Hidden from screen readers: everything it says is already on the page as
- * text (the skills list, the project list, the project panel).
+ * text (the star list, the systems list, the system panel).
  */
 export function Tooltip() {
   const tooltip = useStore((state) => state.tooltip)

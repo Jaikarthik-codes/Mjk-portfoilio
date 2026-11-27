@@ -1,5 +1,5 @@
 # Turns a fitted atlas plate into a faint line-art figure (light engraving on black)
-# and prints its placement for src/scene/skills/atlas.ts.
+# and prints its placement for src/scene/sky/atlas.ts.
 import sys, json, math, numpy as np
 from PIL import Image
 cid, plate, fitjson, crop, out = sys.argv[1], sys.argv[2], sys.argv[3], [float(v) for v in sys.argv[4].split(',')], sys.argv[5]

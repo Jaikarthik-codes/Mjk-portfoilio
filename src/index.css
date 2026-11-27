@@ -153,9 +153,9 @@ section[data-active='true'] .interactive {
   -webkit-backdrop-filter: blur(22px) saturate(1.5);
 }
 
-/* ── Project panel (ProjectPanel.tsx) ─────────────────────────────────────── */
+/* ── System panel (SystemPanel.tsx) ─────────────────────────────────────── */
 /* The <dialog> itself is an invisible frame; the glass inside it is the panel. */
-.project-dialog {
+.system-dialog {
   position: fixed;
   margin: 0;
   padding: 0;
@@ -165,24 +165,24 @@ section[data-active='true'] .interactive {
   overflow: visible;
   max-width: none;
   max-height: none;
-  /* Wide screens: a card on the right, beside the star system. */
+  /* Wide screens: a card on the right, beside the planetary system. */
   inset: 0 max(1.5rem, 4vw) 0 auto;
   width: min(27rem, 38vw);
   height: fit-content;
   margin-block: auto;
 }
 
-.project-dialog :focus-visible {
+.system-dialog :focus-visible {
   outline: 1px solid rgb(255 255 255 / 0.55);
   outline-offset: 3px;
 }
 
-.project-dialog::backdrop {
+.system-dialog::backdrop {
   /* See-through, so the star system stays in view. */
   background: transparent;
 }
 
-.project-dialog .panel-body {
+.system-dialog .panel-body {
   max-height: calc(100svh - 3rem);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -192,35 +192,35 @@ section[data-active='true'] .interactive {
     translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.project-dialog[data-visible='false'] .panel-body {
+.system-dialog[data-visible='false'] .panel-body {
   opacity: 0;
   translate: 1.5rem 0;
   pointer-events: none;
 }
 
-/* Tall screens: a sheet along the bottom, under the star system. */
+/* Tall screens: a sheet along the bottom, under the planetary system. */
 @media (orientation: portrait) {
-  .project-dialog {
+  .system-dialog {
     inset: auto 0.75rem 0.75rem;
     width: auto;
   }
 
-  .project-dialog .panel-body {
+  .system-dialog .panel-body {
     max-height: 54svh;
     padding: 1.4rem 1.4rem 1.2rem;
   }
 
-  .project-dialog[data-visible='false'] .panel-body {
+  .system-dialog[data-visible='false'] .panel-body {
     translate: 0 1.5rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .project-dialog .panel-body {
+  .system-dialog .panel-body {
     transition: opacity 0.2s ease;
   }
 
-  .project-dialog[data-visible='false'] .panel-body {
+  .system-dialog[data-visible='false'] .panel-body {
     translate: none;
   }
 }

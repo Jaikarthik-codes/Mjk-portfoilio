@@ -1,12 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  STAR FRAGMENT SHADER (the star at the heart of each project's system)
+//  STAR FRAGMENT SHADER (the star at the heart of each planetary system)
 //  Drawn like the hero stars among the particles, in the same light:
 //    core   — a white-hot Gaussian centre, bright enough to bloom
 //    corona — a soft glow in the star's colour
 //    spikes — the thin four-pointed cross a telescope adds to bright stars,
 //             turning with the galaxy like the particles' spikes
 //  The system's marker ring, orbits and planet dots are drawn crisply on top,
-//  after tone mapping (see projects/StarSystems.tsx).
+//  after tone mapping (see worlds/StarSystems.tsx).
 // ─────────────────────────────────────────────────────────────────────────────
 
 uniform float uTime;

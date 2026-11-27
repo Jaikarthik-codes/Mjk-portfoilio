@@ -15,7 +15,7 @@ import { rig } from './rig'
  *   rig.warpFx  0 → 1 → 0   effect strength: rises as we pick up speed, fades as we brake
  *   rig.hop     0 → 1   (already visiting) fly from system hopFrom to system hopTo
  *
- * The project panel opens as the camera starts to brake, and the page cannot
+ * The system panel opens as the camera starts to brake, and the page cannot
  * scroll while you are away from it.
  */
 
@@ -34,13 +34,13 @@ export function isInFlight() {
   return flight?.isActive() ?? false
 }
 
-/** Warps to project `index`'s star system and opens its panel. */
-export function openProject(index: number) {
+/** Flies to planetary system `index` and opens its panel. */
+export function openSystem(index: number) {
   const store = useStore.getState()
-  if (index < 0 || index >= content.projects.length) return
+  if (index < 0 || index >= content.systems.length) return
 
   // Already visiting: hop across instead.
-  if (store.activeProject !== null) {
+  if (store.activeSystem !== null) {
     hopTo(index)
     return
   }
@@ -50,7 +50,7 @@ export function openProject(index: number) {
   playCue('warp-in')
   rig.hopFrom = rig.hopTo = index
   rig.hop = 1
-  useStore.setState({ activeProject: index, panelProject: index, panelVisible: false })
+  useStore.setState({ activeSystem: index, panelSystem: index, panelVisible: false })
 
   if (calm()) {
     // Reduced motion: no flight, just cut to the system.
@@ -70,13 +70,13 @@ export function openProject(index: number) {
 /** From one system straight to another, without returning to the galaxy view. */
 function hopTo(index: number) {
   const store = useStore.getState()
-  if (index === store.activeProject || isInFlight()) return
+  if (index === store.activeSystem || isInFlight()) return
 
   playCue('hop')
-  rig.hopFrom = store.activeProject ?? index
+  rig.hopFrom = store.activeSystem ?? index
   rig.hopTo = index
   rig.hop = 0
-  useStore.setState({ activeProject: index, panelProject: index, panelVisible: false, listPlanet: null })
+  useStore.setState({ activeSystem: index, panelSystem: index, panelVisible: false, listPlanet: null })
 
   if (calm()) {
     rig.hop = 1
@@ -92,27 +92,27 @@ function hopTo(index: number) {
     .call(() => useStore.setState({ panelVisible: true }), [], HOP * PANEL_AT)
 }
 
-/** The next or previous project, wrapping around at the ends. */
-export function stepProject(direction: 1 | -1) {
+/** The next or previous system, wrapping around at the ends. */
+export function stepSystem(direction: 1 | -1) {
   const store = useStore.getState()
-  if (store.activeProject === null) return
-  const count = content.projects.length
-  openProject((store.activeProject + direction + count) % count)
+  if (store.activeSystem === null) return
+  const count = content.systems.length
+  openSystem((store.activeSystem + direction + count) % count)
 }
 
 /** Closes the panel and flies back to where the visitor was on the page. */
-export function closeProject() {
+export function closeSystem() {
   const store = useStore.getState()
-  if (store.activeProject === null) return
+  if (store.activeSystem === null) return
 
   playCue('warp-out')
   // The panel goes at once, so the page is usable again while the camera returns.
-  useStore.setState({ panelProject: null, panelVisible: false, listPlanet: null })
+  useStore.setState({ panelSystem: null, panelVisible: false, listPlanet: null })
 
   const finish = () => {
     rig.hop = 1
     rig.warpFx = 0
-    useStore.setState({ activeProject: null })
+    useStore.setState({ activeSystem: null })
     lockScroll(false)
   }
 

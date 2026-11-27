@@ -130,7 +130,7 @@ export const LOOK_SCENES: LookScene[] = [
   {
     id: 'galaxy',
     title: 'Galaxy',
-    usedFor: 'Projects',
+    usedFor: 'Worlds',
     texture: '/textures/galaxy.webp',
     aspect: 1280 / 1249,
     credit: 'ESA/Hubble & NASA — source to confirm',
@@ -148,7 +148,7 @@ export const LOOK_SCENES: LookScene[] = [
   {
     id: 'supernova',
     title: 'Supernova',
-    usedFor: 'Contact',
+    usedFor: 'Rebirth',
     texture: '/textures/supernova.webp',
     aspect: 1280 / 1112,
     credit: 'NASA, ESA, CSA, STScI, T. Temim (Princeton University) — please confirm',

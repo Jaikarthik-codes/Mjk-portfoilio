@@ -1,9 +1,9 @@
-# Mirror of src/scene/skills/catalogue.ts (positions only), parsed from the TS file.
+# Mirror of src/scene/sky/catalogue.ts (positions only), parsed from the TS file.
 import re, math
-def load(path=__file__.rsplit('/', 3)[0] + '/src/scene/skills/catalogue.ts'):
+def load(path=__file__.rsplit('/', 3)[0] + '/src/scene/sky/catalogue.ts'):
     s = open(path).read()
     cons = {}
-    for block in re.finditer(r"id: '([\w-]+)',\s*name: '([^']+)',\s*stars: \[(.*?)\],\s*lines: \[(.*?)\],\s*\}", s, re.S):
+    for block in re.finditer(r"id: '([\w-]+)',\s*name: '([^']+)',\s*(?:meaning: '[^']*',\s*)?stars: \[(.*?)\],\s*lines: \[(.*?)\],\s*\}", s, re.S):
         cid, name, stars, lines = block.groups()
         st = []
         for m in re.finditer(r"name: '([^']+)', ra: \[([^\]]+)\], dec: \[([^\]]+)\], mag: ([\d.]+)", stars):

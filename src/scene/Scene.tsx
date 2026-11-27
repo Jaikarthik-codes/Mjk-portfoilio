@@ -11,8 +11,8 @@ import { OverlayPass } from './overlay'
 import { SupernovaFlash } from './nova/SupernovaFlash'
 import { ParticleSystem } from './ParticleSystem'
 import { PointerTracker } from './pointer'
-import { StarSystems } from './projects/StarSystems'
-import { Constellations } from './skills/Constellations'
+import { StarSystems } from './worlds/StarSystems'
+import { Constellations } from './sky/Constellations'
 import { WarpStreaks } from './warp/WarpStreaks'
 
 /**

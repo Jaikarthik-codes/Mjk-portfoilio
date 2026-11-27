@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  CURSOR GRAVITY  (shared by the particles, the skill stars and their lines)
+//  CURSOR GRAVITY  (shared by the particles, the constellation stars and their lines)
 //  Pasted above any vertex shader that wants it. Its JavaScript twin is
 //  pushFromPointer() in scene/frame.ts, used for hover tests.
 // ─────────────────────────────────────────────────────────────────────────────

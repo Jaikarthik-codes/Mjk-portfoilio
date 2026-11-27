@@ -15,7 +15,7 @@ export interface NameLayout {
  * per line on portrait screens so the letters stay large enough to read.
  */
 export function getNameLayout(portrait: boolean): NameLayout {
-  const text = TEXT_SHAPE.uppercase ? content.name.toUpperCase() : content.name
+  const text = TEXT_SHAPE.uppercase ? content.title.toUpperCase() : content.title
   const words = text.trim().split(/\s+/)
   const stacked = portrait && words.length > 1
   return stacked

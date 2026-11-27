@@ -1,18 +1,17 @@
 // ─────────────────────────────────────────────────────────────────────────────
 //  CONSTELLATION STAR — VERTEX SHADER
-//  One point per star. Skill stars are crisp discs 6–10 px across (bigger =
-//  brighter star); the figure's other stars are smaller and dimmer.
+//  One point per star: a crisp disc 6–10 px across (bigger = brighter star).
 //  (pointer.glsl is pasted above this file, for pushFromPointer().)
 // ─────────────────────────────────────────────────────────────────────────────
 
 attribute float aSize;      // disc diameter, CSS pixels
-attribute float aBright;    // 1 for skill stars, less for the others
+attribute float aBright;    // how bright the disc is drawn, 0..1
 attribute float aIndex;     // which star (for lighting one up)
 attribute float aGroup;     // which constellation
 attribute float aAppear;    // when the star appears during the draw-in, 0..1
 
 uniform float uPixelRatio;
-uniform float uVisible;     // the Skills section is on screen, 0..1
+uniform float uVisible;     // the sky chapter is on screen, 0..1
 uniform float uDraw;        // the draw-in, 0 → 1
 uniform float uHighlight;   // the lit star (-1 = none)
 uniform float uHighlightGroup;

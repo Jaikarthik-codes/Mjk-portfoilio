@@ -26,7 +26,7 @@ const glowing = {
   side: THREE.DoubleSide,
 } as const
 
-/** Camera-facing glowing stars (see star.frag.glsl): the star of each project's system. */
+/** Camera-facing glowing stars (see star.frag.glsl): the star of each planetary system. */
 export function createStarMaterial(options: {
   pointerPush: boolean
   /** Smallest size on screen, in CSS pixels. */

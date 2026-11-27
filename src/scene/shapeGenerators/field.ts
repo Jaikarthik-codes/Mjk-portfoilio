@@ -24,7 +24,7 @@ function pickColour(rng: Rng): RGB {
 }
 
 /**
- * The Skills section's calm star field: the particles spread out evenly, dim
+ * The sky chapter's calm star field: the particles spread out evenly, dim
  * and still, well beyond the constellations, so the figures drawn on top
  * have a quiet sky to sit in.
  *

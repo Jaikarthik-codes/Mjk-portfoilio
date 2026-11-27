@@ -28,7 +28,7 @@ export interface CameraPose {
 /**
  * How the camera's distance swells or dips halfway between two poses, as a
  * fraction: -0.12 pushes 12% closer mid-move, 0.14 pulls 14% further back.
- * One entry per move (intro→about, about→skills, skills→projects, projects→contact).
+ * One entry per move (origin→remnants, remnants→sky, sky→worlds, worlds→rebirth).
  */
 export const CAMERA_ARCS = [-0.12, 0.1, 0.14, -0.22]
 
@@ -57,11 +57,11 @@ export function getCameraPoses(
         { target: [0, 0, 0], azimuth: 0, elevation: 0, frame: [name.width / 0.72, 7], shift: [0, 0.02], roll: 0 },
         // About: the nebulae, above the text.
         { target: [0, 0, 0], azimuth: 0.08, elevation: 0.03, frame: [nebula, 11], shift: [0, 0.34], roll: 0.02 },
-        // Skills: the whole constellation field.
+        // The sky: the whole constellation field.
         { target: [0, 0, 0], azimuth: -0.06, elevation: 0.03, frame: [field.width + 0.4, field.height + 1], shift: [0, 0.3], roll: 0 },
-        // Projects: the galaxy, across the screen's width.
+        // Worlds: the galaxy, across the screen's width.
         { target: [0, 0, 0], azimuth: -0.06, elevation: 0.05, frame: [galaxy * 1.02, 10], shift: [0, 0.4], roll: -0.015 },
-        // Contact: the supernova, straight on, links in its centre.
+        // Rebirth: the supernova, straight on, the closing words in its centre.
         { target: [0, 0, 0], azimuth: 0, elevation: 0, frame: [nova * 1.11, 12], shift: [0, 0], roll: 0 },
       ]
     : [
@@ -76,7 +76,7 @@ export function getCameraPoses(
 /**
  * How the camera frames a star system you have warped to, as multiples of the
  * system's radius: `frame` is the width × height to keep in shot and `shift`
- * where the system sits on screen. It is placed beside the project panel: left
+ * where the system sits on screen. It is placed beside the system panel: left
  * of it on wide screens, above it on tall ones (where the panel is a sheet
  * along the bottom).
  */

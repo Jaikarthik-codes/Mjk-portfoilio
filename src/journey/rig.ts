@@ -12,10 +12,10 @@ export const rig = {
   journey: 0,
   /**
    * Which shape the particles (and the gas) form: 0 the name, 1 nebula A,
-   * 2 nebula B, 3 the Skills star field, 4 the galaxy, 5 the supernova.
+   * 2 nebula B, 3 the sky's star field, 4 the galaxy, 5 the supernova.
    */
   morph: 0,
-  /** Which camera pose is in use: one per section, 0 (intro) … 4 (contact). */
+  /** Which camera pose is in use: one per section, 0 (origin) … 4 (rebirth). */
   camera: 0,
   /** The opening Big Bang, 0 → 1. Plays once on load; it is not tied to scroll. */
   intro: 0,

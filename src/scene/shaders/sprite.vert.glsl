@@ -36,7 +36,7 @@ varying float vFar;           // 0 up close … 1 when the star is far away and 
 void main() {
   vec4 view = modelViewMatrix * vec4(aCenter, 1.0);
 #ifdef POINTER_PUSH
-  // Skill stars sit on top of particle clusters, so they get the same cursor push.
+  // Stars that sit among the particles get the same cursor push.
   view = pushFromPointer(view);
 #endif
 

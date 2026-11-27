@@ -11,7 +11,7 @@ import { cameraView, warpView } from './CameraRig'
 import { fillDistance, GALAXY_SHAPE, MOTION, PARTICLE_COUNT, SHAPE_LOOK, SHAPES, STAGES } from './config'
 import { frameUniforms } from './frame'
 import { getNameLayout } from './nameLayout'
-import { layoutSystems } from './projects/systemLayout'
+import { layoutSystems } from './worlds/systemLayout'
 import { buildShapes, type ParticleShapes } from './shapeGenerators'
 import { layoutConstellations } from './shapeGenerators/constellationLayout'
 import noiseGlsl from './shaders/noise.glsl?raw'
@@ -37,7 +37,7 @@ export function ParticleSystem({ references }: { references: ReferenceImages }) 
   // Re-renders only when the screen flips between portrait and landscape.
   const portrait = useThree((state) => state.size.width < state.size.height)
   const nameLayout = useMemo(() => getNameLayout(portrait), [portrait])
-  const field = useMemo(() => layoutConstellations(content.skills, portrait), [portrait])
+  const field = useMemo(() => layoutConstellations(content.constellations, portrait), [portrait])
 
   // Building the shapes takes a moment, so it happens in the background. The
   // old shapes stay on screen until the new ones are ready (e.g. after the
@@ -201,7 +201,7 @@ function createMaterial(gl: THREE.WebGLRenderer): THREE.ShaderMaterial {
 /** Where the star systems sit in the flat galaxy, for the pockets they clear (see the shader). */
 function systemPockets() {
   const MAX_SYSTEMS = 12 // must match MAX_SYSTEMS in particles.vert.glsl
-  const systems = layoutSystems(content.projects).slice(0, MAX_SYSTEMS)
+  const systems = layoutSystems(content.systems).slice(0, MAX_SYSTEMS)
   const pockets = Array.from({ length: MAX_SYSTEMS }, () => new THREE.Vector4(0, 0, 0, 1))
   systems.forEach((system, i) => pockets[i].set(system.center.x, system.center.y, system.center.z, system.radius * 1.15))
   return {

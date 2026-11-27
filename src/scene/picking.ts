@@ -23,7 +23,7 @@ export interface ScreenPoint {
 
 /**
  * Where a world-space point appears on screen, in CSS pixels. With `pushed`,
- * includes the cursor push that the skill stars get (see pointer.glsl).
+ * includes the cursor push that the constellation stars get (see pointer.glsl).
  * The camera's matrices must be current (CameraRig updates them early each frame).
  */
 export function toScreen(
@@ -57,7 +57,7 @@ export function pixelsAcross(
 }
 
 /**
- * True when a click landed on a real control (a link, a button, the project
+ * True when a click landed on a real control (a link, a button, the system
  * panel …) rather than on empty sky, so the 3D scene should ignore it.
  */
 export function isPageControl(target: EventTarget | null): boolean {

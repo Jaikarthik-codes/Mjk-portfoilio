@@ -1,17 +1,23 @@
 # Stardust Origin
 
-An interactive 3D portfolio. As you scroll, the sky changes from one deep-space
-picture to the next — stardust around a name, two nebulae, a calm star field,
-a spiral galaxy, a supernova. Each picture has two layers: its glowing gas (the
-reference image itself) and tens of thousands of particles sampled from it,
-which fly from one picture to the next entirely in shaders. Each skill group
-is a real constellation (Orion, Ursa Major, Cassiopeia, …) with its skills on
-the brightest stars; each project is a star system in the galaxy that you can
-warp to. The galaxy ends in a supernova, with the contact links at its heart.
+The life of stars, and the worlds around them — an interactive 3D story you
+scroll through, built from real astronomical images.
 
-Two more pages: **`/simple/`** is the whole portfolio as plain HTML (no 3D),
-linked from the navigation with the resume download; **`/lab/`** is the look
-test bench (below).
+1. **Origin** — stardust in a young galaxy; particles spell the title out of a Big Bang.
+2. **Remnants** — where stardust comes from: the Crab Nebula (a supernova
+   remnant), turning into the Helix Nebula (a dying Sun-like star).
+3. **The sky** — real constellations (Orion, Ursa Major, Cassiopeia, Cygnus)
+   with every star where it is in the sky, drawn in over faint figures from an
+   1824 star atlas. Point at a star to see what it is and how far away.
+4. **Worlds** — a galaxy you can explore: fly into real planetary systems —
+   the Solar System, Proxima Centauri, TRAPPIST-1, 51 Pegasi, Kepler-186,
+   Kepler-90 — and meet their planets.
+5. **Rebirth** — a star collapses, flashes and explodes, and the cycle begins again.
+
+Each picture has two layers: its glowing gas (the reference image itself) and
+tens of thousands of particles sampled from it, which fly from one picture to
+the next entirely in shaders. **`/text/`** tells the same story as plain HTML
+(no 3D); **`/lab/`** is the look test bench.
 
 ## Run it
 
@@ -50,15 +56,19 @@ plates from Sidney Hall's *Urania's Mirror* (1824, public domain) in
 `public/atlas/`; how they were made and lined up with the stars is in
 `scripts/atlas/`.
 
-## Edit your content
+## Edit the content
 
-All text, skills, projects, links and section headings live in
-**`src/data/content.ts`**. Change `name` there and the particles spell the new
-name; change the skills and the constellations redraw themselves (each group
-gets the next real constellation with enough stars, up to six groups); add a
-project and a new star system appears on the galaxy's arms, with one planet per
-technology. Each project can have a live link, source, API docs and two "what I
-built" lines. Replace **`public/resume.pdf`** (a placeholder) with your resume.
+All text lives in **`src/data/content.ts`**: the title (also spelled out in
+particles), the five chapters, the caption for each picture, which
+constellations the sky shows, and the planetary systems you can fly to — each
+with its star, distance, summary, two facts, planets (kind, size, year length,
+one line each) and a "read more" link. Add a system and it appears on the
+galaxy's arms (room for 12); its planets' relative speeds follow their real
+years.
+
+Star facts (type, distance, a note) sit with the star positions in
+`src/scene/sky/catalogue.ts`; six constellations are ready (Leo and Scorpius
+too), each with its atlas figure.
 
 ## Where things are
 
@@ -71,19 +81,24 @@ own `StarParticles.tsx` and `LookEffects.tsx`. The lab page itself is
 ```
 src/
   data/content.ts              all site content
-  store/useStore.ts            global state (Zustand): current section, hover, open project, quality
+  data/describe.ts             plain-words labels for planets and distances
+  data/credits.ts              image credits (footer and text version)
+  store/useStore.ts            global state (Zustand): current section, lit star/system/planet, open system, quality
   journey/
     sections.ts                section order, lengths and timing
     rig.ts                     the live values scroll and warps drive (morph, camera, warp)
     useJourney.ts              the GSAP ScrollTrigger timeline + the opening Big Bang
-    warp.ts                    flying to a star system, between systems, and back
+    warp.ts                    flying to a planetary system, between systems, and back
   lib/                         device detection, seeded random, hashing, font loading
   ui/
-    Overlay.tsx                the five HTML scroll sections
-    sections/                  one component per section
-    SectionNav.tsx             floating nav with dots
-    ProjectPanel.tsx           the glass panel a warp opens (a native modal <dialog>)
+    Overlay.tsx                the five HTML chapters
+    sections/                  one component per chapter
+    SectionNav.tsx             floating nav with dots, and the text-version link
+    ImageCaption.tsx           the caption naming the picture on screen
+    ConstellationTitles.tsx    the titles under the constellations
+    SystemPanel.tsx            the glass panel a flight opens (a native modal <dialog>)
     Tooltip.tsx                the label beside stars and planets
+  text/                        the text version (/text/)
     DebugHud.tsx               the ?debug panel
   scene/
     config.ts                  look-and-feel constants: quality tiers, shapes and their pictures, motion
@@ -92,21 +107,21 @@ src/
     GasStack.tsx, gasState.ts  the gas pictures, and how they fade into each other as you scroll
     ParticleSystem.tsx         builds the geometry + material, updates uniforms
     CameraRig.tsx              scroll camera, warp flight, and where the warp is heading
-    cameraPoses.ts             one camera pose per section, and the star-system close-up
+    cameraPoses.ts             one camera pose per chapter, and the planetary-system close-up
     Effects.tsx                bloom, ACES tone mapping, space black, the warp's colour fringing
     galaxyFrame.ts             the galaxy's spin and orientation, mirrored from the shader
     picking.ts                 hover and tap tests, done on screen
     instanced.ts, materials.ts thin lines and glowing sprites, many per draw call
-    skills/
-      catalogue.ts             real constellations: star positions, magnitudes, stick figures
+    sky/
+      catalogue.ts             real constellations: star positions, magnitudes, types, distances, stick figures
       atlas.ts                 where each star-atlas figure sits behind its stars
       Constellations.tsx       stars, lines (drawn in), atlas figures, labels; drawn after tone mapping
     nova/SupernovaFlash.tsx    the supernova's flash and shock ring
     overlay.tsx                the overlay pass: crisp marks drawn after tone mapping (constellations, orbits)
     GasStack.tsx, gasState.ts  (see above)
-    projects/
-      systemLayout.ts          where each project's star system and planets go (on the galaxy's arms)
-      StarSystems.tsx          stars, planets, and their overlay orbits, dots and markers; hover and click to warp
+    worlds/
+      systemLayout.ts          where each planetary system and its planets go (on the galaxy's arms)
+      StarSystems.tsx          stars, planets, and their overlay orbits, dots and markers; hover and click to fly in
       shaders/                 orbit rings, planet dots and marker rings (overlay)
     warp/                      hyperspace streaks and the colour-fringing effect
     shapeGenerators/           every shape: sampled from the pictures (index.ts), the name (text.ts), the star field (field.ts)
@@ -114,7 +129,7 @@ src/
       particles.vert.glsl      the morph engine (start reading here)
       particles.frag.glsl      draws each particle: Gaussian core, and spikes for hero stars
       pointer.glsl             cursor gravity, shared by several shaders
-      sprite.vert, star.frag   the star-system stars
+      sprite.vert, star.frag   the planetary systems' stars
       planet.*                 lit planets with cloud bands and atmosphere
       streak.*, warp.frag      hyperspace streaks and the warp's chromatic aberration
       noise.glsl               smooth-noise helpers
@@ -144,15 +159,17 @@ short flash, then the supernova bursts out of it.
 ScrollTrigger scrubs it with the scrollbar. The timeline only writes plain
 numbers into `rig`; the shaders and the camera read them every frame.
 Each section is two screens tall, and its text is pinned in place while you
-scroll through it. About holds two pictures: nebula A turns into nebula B
-while its text is on screen.
+scroll through it. Remnants holds two pictures: the Crab Nebula turns into
+the Helix Nebula while its text is on screen, and the caption in the corner
+(`ImageCaption.tsx`) always names the picture you are looking at.
 
-**The warp.** Click a star system (or a project in the list) and `warp.ts`
+**The flight.** Click a planetary system (or choose it in the list) and `warp.ts`
 animates `rig.warp` from 0 to 1. The camera blends from its scroll pose to a
 close-up of the system — distance on a logarithmic scale, so the approach feels
 like constant acceleration — while `rig.warpFx` drives the hyperspace streaks,
 a wider lens and a radial chromatic aberration. The galaxy's dust clears around
-the system, and the project panel opens as the camera brakes. Escape, the close
+the system, its planets become lit worlds, and its panel opens as the camera
+brakes. Escape, the close
 button or a click on empty space flies you back to the exact scroll position.
 
 **Pointing at things.** Rather than casting rays into the scene, every frame
@@ -178,42 +195,38 @@ browser use the dedicated one (Windows: Settings → Display → Graphics).
 **The constellations** are drawn in a second pass, straight to the screen
 after tone mapping and bloom, so their colours are exact: crisp white discs,
 1 px lines in #7FA6D9 at 50%, atlas figures at 12%. Lines draw in one after
-another when the section arrives; a skill's name appears when you point at its
-star, focus or hover it in the list, or tap it.
+another when the chapter arrives; a star's name, type and distance appear when
+you point at it, focus or hover it in the list, or tap it.
 
 To tune the feel, change `STAGES`, `MOTION` and `SHAPE_LOOK` in
 `src/scene/config.ts`, the per-image looks in `src/look/scenes.ts` (try them in
-the lab), `SYSTEM_LOOK` in `src/scene/projects/systemLayout.ts`, `TIMING` and
+the lab), `SYSTEM_LOOK` in `src/scene/worlds/systemLayout.ts`, `TIMING` and
 `MORPHS` in `src/journey/sections.ts`, the poses in `src/scene/cameraPoses.ts`,
 and the flight times at the top of `src/journey/warp.ts`.
 
 ## Accessibility
 
-- Everything is real HTML text first: the skills list, the project list and the
-  project panel carry all the content; the 3D scene is decoration
-  (`aria-hidden`).
-- Projects open from keyboard-focusable buttons. The panel is a native modal
+- Everything is real HTML text first: the chapter texts, the star list, the
+  systems list and the system panel carry the content; the 3D scene is
+  decoration (`aria-hidden`).
+- Systems open from keyboard-focusable buttons. The panel is a native modal
   dialog: focus moves into it, Tab stays inside, Escape closes it, and focus
-  returns to where it was. ← and → step between systems.
-- Each skill in the Skills list is a button: focusing it with the keyboard
-  lights its star and shows its name in the sky.
-- `/simple/` carries everything as plain HTML, linked from the navigation on
-  every screen.
+  returns to where it was. ← and → step between systems; the planets are
+  buttons too, and focusing one describes it.
+- Each star in the sky's list is a button: focusing it with the keyboard
+  lights it in the sky and shows its label.
+- `/text/` tells the whole story as plain HTML — captions, every star's facts,
+  every planet in a table — linked from the navigation on every screen.
 - With *reduced motion* switched on, the pictures are still: no drift, spin or
   twinkle, no cursor push, the Big Bang and the supernova flash are skipped,
   each picture dissolves into the next instead of flying, the constellations
   appear fully drawn, the camera cuts rather than glides, and warps cut
   straight to the system with no streaks or colour fringing.
 
-## Build phases
+## History and next steps
 
-- [x] **1. Setup + particle morph engine** — name → nebula → galaxy
-- [x] **2. Scroll-driven camera path and all section morphs** — Big Bang intro, constellations, supernova, background grade, nav
-- [x] **3. Constellations, project star systems, warp, project panels** — hover labels, planets per tech, hyperspace streaks + chromatic aberration, glass panel (paused for the visual rework; finished in the new look afterwards)
-- Visual rework:
-  - [x] **A. Look lab** — each picture's two-layer look next to its reference (`/lab`)
-  - [x] **B. Looks wired into the scroll** — sampled particle shapes, gas crossfades, HDR + ACES + bloom, space black, tiers, reduced motion
-  - [x] **C. Constellations and the supernova contact section** — real constellations with atlas figures, draw-in, labels on hover/focus/tap; collapse, flash and shock ring; simple view, resume, credits; ultra tier
-- [x] **Phase 3 finished in the new look** — hero-style system stars, crisp 1 px orbits, planet dots and marker rings drawn after tone mapping; lit worlds and softened gas when you warp in; space-black glass panels
-- [ ] 4. Explore mode (optional — hook in `src/features/explore.ts`)
-- [ ] 5. Loader, sound (optional — hook in `src/features/audio.ts`), final polish
+The engine began as a 3D portfolio (the last portfolio version is commit
+`cbbb453` in this repository's history) and was reworked into this story.
+
+- [ ] Explore mode: fly freely from system to system (hook in `src/features/explore.ts`)
+- [ ] Loader, sound (optional — hook in `src/features/audio.ts`), final polish

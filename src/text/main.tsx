@@ -1,10 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '../index.css'
-import { SimpleApp } from './SimpleApp'
+import { TextApp } from './TextApp'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <SimpleApp />
+    <TextApp />
   </StrictMode>,
 )

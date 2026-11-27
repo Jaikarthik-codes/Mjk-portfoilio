@@ -38,33 +38,33 @@ interface StardustState {
   calm: boolean
   setCalm: (calm: boolean) => void
 
-  // ── Skills ──────────────────────────────────────────────────────────────────
-  // Stars are identified by a key "group:star", e.g. "0:2" is the third skill of the first group.
-  /** The skill the visitor is pointing at in the HTML list (the 3D star lights up). */
-  listSkill: string | null
-  setListSkill: (key: string | null) => void
-  /** The skill lit up right now, from the list or from hovering its star. */
-  litSkill: string | null
-  setLitSkill: (key: string | null) => void
+  // ── The sky ─────────────────────────────────────────────────────────────────
+  // Stars are identified by a key "constellation:star", e.g. "0:2" is the third star of the first constellation.
+  /** The star the visitor is pointing at (or has focused) in the HTML list (the 3D star lights up). */
+  listStar: string | null
+  setListStar: (key: string | null) => void
+  /** The star lit up right now, from the list or from hovering it in the sky. */
+  litStar: string | null
+  setLitStar: (key: string | null) => void
 
-  // ── Projects ────────────────────────────────────────────────────────────────
-  /** The project the visitor is pointing at in the HTML list. */
-  listProject: number | null
-  setListProject: (index: number | null) => void
-  /** The project whose star system is lit up right now. */
-  litProject: number | null
-  setLitProject: (index: number | null) => void
+  // ── Worlds ──────────────────────────────────────────────────────────────────
+  /** The planetary system the visitor is pointing at in the HTML list. */
+  listSystem: number | null
+  setListSystem: (index: number | null) => void
+  /** The system lit up right now in the galaxy. */
+  litSystem: number | null
+  setLitSystem: (index: number | null) => void
 
   /**
-   * The star system the camera is visiting, flying to or flying back from
+   * The planetary system the camera is visiting, flying to or flying back from
    * (null = the normal scroll camera). Set by journey/warp.ts.
    */
-  activeProject: number | null
-  /** The project whose panel is open (the dialog), or null. */
-  panelProject: number | null
+  activeSystem: number | null
+  /** The system whose panel is open (the dialog), or null. */
+  panelSystem: number | null
   /** False while the camera is still in flight: the panel is open but its contents are hidden. */
   panelVisible: boolean
-  /** The planet (tech) the visitor is pointing at in the panel's list. */
+  /** The planet the visitor is pointing at (or has focused) in the panel's list. */
   listPlanet: number | null
   setListPlanet: (index: number | null) => void
   /** The planet lit up right now in the open system, from the panel or by hovering it. */
@@ -92,18 +92,18 @@ export const useStore = create<StardustState>((set) => ({
   calm: prefersReducedMotion(),
   setCalm: (calm) => set({ calm }),
 
-  listSkill: null,
-  setListSkill: (listSkill) => set({ listSkill }),
-  litSkill: null,
-  setLitSkill: (litSkill) => set({ litSkill }),
+  listStar: null,
+  setListStar: (listStar) => set({ listStar }),
+  litStar: null,
+  setLitStar: (litStar) => set({ litStar }),
 
-  listProject: null,
-  setListProject: (listProject) => set({ listProject }),
-  litProject: null,
-  setLitProject: (litProject) => set({ litProject }),
+  listSystem: null,
+  setListSystem: (listSystem) => set({ listSystem }),
+  litSystem: null,
+  setLitSystem: (litSystem) => set({ litSystem }),
 
-  activeProject: null,
-  panelProject: null,
+  activeSystem: null,
+  panelSystem: null,
   panelVisible: false,
   listPlanet: null,
   setListPlanet: (listPlanet) => set({ listPlanet }),

@@ -1,5 +1,5 @@
-/** The scroll sections, in page order. The ids double as URL anchors (#about, #skills …). */
-export const SECTION_IDS = ['intro', 'about', 'skills', 'projects', 'contact'] as const
+/** The scroll sections (chapters), in page order. The ids double as URL anchors (#remnants, #sky …). */
+export const SECTION_IDS = ['origin', 'remnants', 'sky', 'worlds', 'rebirth'] as const
 export type SectionId = (typeof SECTION_IDS)[number]
 
 /**
@@ -29,7 +29,7 @@ export const JOURNEY_END =
  *   0.94 ─ the next shape is fully formed; 0.98 the camera arrives
  *
  * Everything settles before the next section's top arrives, so jumping straight
- * to a section (the nav dots, a link to #projects) always lands on a finished scene.
+ * to a section (the nav dots, a link to #worlds) always lands on a finished scene.
  */
 export const TIMING = {
   morphStart: 0.36,
@@ -46,7 +46,7 @@ export const TIMING = {
  * The particle shapes' schedule: when each morph starts and how long it takes,
  * in journey units. There is one more shape than there are sections: About
  * shows nebula A first, then turns into nebula B (the ring) while its text is
- * on screen, so its move on to Skills starts (and ends) a little later.
+ * on screen, so its move on to the sky starts (and ends) a little later.
  */
 export const MORPHS: { start: number; length: number }[] = [
   { start: 0 + TIMING.morphStart, length: TIMING.morphLength }, // name → nebula A

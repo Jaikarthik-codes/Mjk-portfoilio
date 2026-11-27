@@ -59,7 +59,7 @@ export const SHAPE_INDEX: Record<ShapeName, number> = {
  *   gas    — how much of the image's gas is shown (1 = as tuned in the look lab)
  *   gasScale — the gas plane's size relative to `height`
  *
- * The star field (Skills) has no picture of its own: it borrows the stardust
+ * The star field (the sky chapter) has no picture of its own: it borrows the stardust
  * gas, faint and enlarged, and its particles are spread out procedurally.
  */
 export const STAGES: Record<
@@ -72,7 +72,7 @@ export const STAGES: Record<
   field: { scene: 'stardust', height: 11, gas: 0.12, gasScale: 1.9 },
   galaxy: { scene: 'galaxy', height: 15, gas: 1, gasScale: 1 },
   // The supernova is centred on the calm blue cavity inside its shell (57.5%
-  // across, 40.6% down the image), where the contact links sit.
+  // across, 40.6% down the image), where the closing words sit.
   nova: { scene: 'supernova', height: 11, gas: 1, gasScale: 1, focus: [0.575, 0.406] },
 }
 
@@ -127,7 +127,7 @@ export const CONSTELLATION_SHAPE = {
   portraitCell: [5.0, 5.2] as const,
 }
 
-/** The Skills star field: calm, dim stars spread well beyond the constellations. */
+/** The sky chapter's star field: calm, dim stars spread well beyond the constellations. */
 export const FIELD_SHAPE = {
   /** Margin around the constellation field, in world units. */
   margin: 7,

@@ -6,6 +6,7 @@ import { rig } from '../../journey/rig'
 import { LOOK_PALETTE } from '../../look/palette'
 import { useStore } from '../../store/useStore'
 import { placeTitle } from '../../ui/titleAnchors'
+import { formatDistance } from '../../data/describe'
 import { moveTooltip } from '../../ui/tooltipAnchor'
 import { SHAPE_INDEX } from '../config'
 import { frameUniforms } from '../frame'
@@ -43,20 +44,22 @@ function constellationVisibility(morph: number) {
   return smoothstep(morph, field - 0.16, field - 0.01) * (1 - smoothstep(morph, field + 0.01, field + 0.1))
 }
 
-/** Disc diameter in CSS pixels: 6–10 px for skill stars (brighter star, bigger disc), smaller for the rest. */
-function discSize(magnitude: number, isSkill: boolean) {
-  const brightness = THREE.MathUtils.clamp((3.4 - magnitude) / 3.4, 0, 1)
-  return isSkill ? 6 + 4 * brightness : 3.4 + 1.4 * brightness
+/** Disc diameter in CSS pixels: 6–10 px, bigger for brighter stars. */
+function discSize(magnitude: number) {
+  const brightness = THREE.MathUtils.clamp((3.9 - magnitude) / 3.9, 0, 1)
+  return 6 + 4 * brightness
 }
 
 interface Star {
-  /** "group:skill" for skill stars (matches the HTML list), else null. */
-  key: string | null
-  label: string | null
+  /** "constellation:star", matching the list below the sky (SkySection). */
+  key: string
   starName: string
   group: number
   groupName: string
-  figure: string
+  /** What kind of star it is and how far, for its label. */
+  type?: string
+  ly?: number
+  note?: string
   position: THREE.Vector3
   size: number
   appear: number
@@ -71,15 +74,15 @@ interface Line {
 }
 
 /**
- * The Skills section's constellations: one real constellation per skill
- * group, its skills on the brightest stars.
+ * The sky chapter's constellations: real constellations (content.constellations),
+ * every star where it is in the sky.
  *
  *   stars  — crisp white discs with a small halo
  *   lines  — 1 px, drawn in one after another when the section arrives
  *   figure — a faint star-atlas engraving behind each constellation
  *   titles — the group's name under its constellation
  *
- * No names are shown on the stars: a skill's name appears when you point at
+ * No names are shown on the stars: a star's name and what it is appear when you point at
  * its star, focus or point at it in the list below, or tap it.
  *
  * All of it is drawn after tone mapping and bloom (a second pass, straight to
@@ -91,7 +94,7 @@ export function Constellations() {
   const size = useThree((state) => state.size)
   const portrait = size.width < size.height
 
-  const field = useMemo(() => layoutConstellations(content.skills, portrait), [portrait])
+  const field = useMemo(() => layoutConstellations(content.constellations, portrait), [portrait])
   const { stars, lines } = useMemo(() => planDrawing(field), [field])
 
   const starGeometry = useMemo(() => createStarGeometry(stars), [stars])
@@ -139,9 +142,9 @@ export function Constellations() {
     [atlases],
   )
 
-  // Where each skill star is on screen this frame (for hovering and tapping).
-  const skillStars = useMemo(() => stars.map((star, i) => ({ star, i })).filter(({ star }) => star.key), [stars])
-  const screen = useMemo(() => skillStars.map((): ScreenPoint => ({ x: 0, y: 0, visible: false })), [skillStars])
+  // Where each star is on screen this frame (for hovering and tapping).
+  const pickable = useMemo(() => stars.map((star, i) => ({ star, i })), [stars])
+  const screen = useMemo(() => pickable.map((): ScreenPoint => ({ x: 0, y: 0, visible: false })), [pickable])
   const live = useRef({ visible: 0, draw: 0, tapped: -1, lit: -1, hover: 0 })
   const titlePoint = useMemo((): ScreenPoint => ({ x: 0, y: 0, visible: false }), [])
 
@@ -158,7 +161,7 @@ export function Constellations() {
   useFrame((_, delta) => {
     const store = useStore.getState()
     const state = live.current
-    const visible = store.activeProject === null ? constellationVisibility(rig.morph) : 0
+    const visible = store.activeSystem === null ? constellationVisibility(rig.morph) : 0
     state.visible = visible
 
     // The draw-in plays when the section arrives, and resets once it has gone.
@@ -190,15 +193,15 @@ export function Constellations() {
       return
     }
 
-    skillStars.forEach(({ star: s }, k) => toScreen(s.position, camera, size, screen[k], true))
+    pickable.forEach(({ star: s }, k) => toScreen(s.position, camera, size, screen[k], true))
 
-    // What is lit: the star under the cursor, else the skill pointed at or
+    // What is lit: the star under the cursor, else the star pointed at or
     // focused in the list, else the last star tapped.
     const hovered =
       pointer.active && pointer.type !== 'touch' && visible > 0.5
         ? nearest(screen, ((pointer.x + 1) / 2) * size.width, ((1 - pointer.y) / 2) * size.height, HOVER_RADIUS)
         : -1
-    const listed = store.listSkill === null ? -1 : skillStars.findIndex(({ star: s }) => s.key === store.listSkill)
+    const listed = store.listStar === null ? -1 : pickable.findIndex(({ star: s }) => s.key === store.listStar)
     const lit = hovered >= 0 ? hovered : listed >= 0 ? listed : state.tapped
     if (lit !== state.lit) light(lit)
 
@@ -221,18 +224,25 @@ export function Constellations() {
     line.uniforms.uViewport.value.set(state.size.width * state.viewport.dpr, state.size.height * state.viewport.dpr)
   })
 
-  /** Lights up skill star `index` (into skillStars; -1 = none) and tells the rest of the page. */
+  /** Lights up star `index` (-1 = none) and tells the rest of the page. */
   function light(index: number) {
     const store = useStore.getState()
-    const entry = skillStars[index]
+    const entry = pickable[index]
     live.current.lit = index
     live.current.hover = 0
     materials.star.uniforms.uHighlight.value = entry ? entry.i : -1
     materials.star.uniforms.uHighlightGroup.value = entry ? entry.star.group : -1
     materials.line.uniforms.uHighlightGroup.value = entry ? entry.star.group : -1
-    store.setLitSkill(entry ? entry.star.key : null)
+    store.setLitStar(entry ? entry.star.key : null)
     store.setTooltip(
-      entry ? { eyebrow: `${entry.star.groupName} · ${entry.star.starName}`, title: entry.star.label ?? '', tone: LINE.color } : null,
+      entry
+        ? {
+            eyebrow: [entry.star.groupName, entry.star.type].filter(Boolean).join(' · '),
+            title: entry.star.starName,
+            hint: entry.star.ly ? formatDistance(entry.star.ly) : undefined,
+            tone: LINE.color,
+          }
+        : null,
     )
   }
 
@@ -277,16 +287,17 @@ function planDrawing(field: ConstellationField): { stars: Star[]; lines: Line[] 
   field.constellations.forEach((constellation, group) => {
     const offset = stars.length
     const base = group * STAGGER
-    constellation.stars.forEach((star) =>
+    constellation.stars.forEach((star, index) =>
       stars.push({
-        key: star.skill >= 0 ? `${group}:${star.skill}` : null,
-        label: star.label,
+        key: `${group}:${index}`,
         starName: star.name,
         group,
         groupName: constellation.name,
-        figure: constellation.figure,
+        type: star.type,
+        ly: star.ly,
+        note: star.note,
         position: new THREE.Vector3(...star.position),
-        size: discSize(star.magnitude, star.skill >= 0),
+        size: discSize(star.magnitude),
         appear: base + span * 0.6,
       }),
     )
@@ -326,7 +337,7 @@ function createStarGeometry(stars: Star[]) {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(stars.flatMap((s) => s.position.toArray()), 3))
   geometry.setAttribute('aSize', new THREE.Float32BufferAttribute(stars.map((s) => s.size), 1))
-  geometry.setAttribute('aBright', new THREE.Float32BufferAttribute(stars.map((s) => (s.key ? 1 : 0.6)), 1))
+  geometry.setAttribute('aBright', new THREE.Float32BufferAttribute(stars.map(() => 1), 1))
   geometry.setAttribute('aIndex', new THREE.Float32BufferAttribute(stars.map((_, i) => i), 1))
   geometry.setAttribute('aGroup', new THREE.Float32BufferAttribute(stars.map((s) => s.group), 1))
   geometry.setAttribute('aAppear', new THREE.Float32BufferAttribute(stars.map((s) => s.appear), 1))
