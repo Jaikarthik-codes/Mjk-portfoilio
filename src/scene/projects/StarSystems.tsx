@@ -1,4 +1,4 @@
-import { useFrame, useThree } from '@react-three/fiber'
+import { createPortal, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { content } from '../../data/content'
@@ -6,14 +6,23 @@ import { rig } from '../../journey/rig'
 import { openProject } from '../../journey/warp'
 import { useStore } from '../../store/useStore'
 import { moveTooltip } from '../../ui/tooltipAnchor'
+import { GALAXY_SHAPE } from '../config'
 import { clock } from '../frame'
 import { getGalaxyMatrix } from '../galaxyFrame'
-import { circleSegments, createLineGeometry, createSpriteGeometry } from '../instanced'
-import { createLineMaterial, createStarMaterial } from '../materials'
+import { createSpriteGeometry } from '../instanced'
+import { createStarMaterial } from '../materials'
+import { overlayScene } from '../overlay'
 import { isPageControl, nearest, pixelsAcross, toScreen, type ScreenPoint } from '../picking'
 import { pointer } from '../pointer'
 import planetFragment from '../shaders/planet.frag.glsl?raw'
 import planetVertex from '../shaders/planet.vert.glsl?raw'
+import dotFragment from './shaders/dot.frag.glsl?raw'
+import dotVertex from './shaders/dot.vert.glsl?raw'
+import highlightGlsl from './shaders/highlight.glsl?raw'
+import markerFragment from './shaders/marker.frag.glsl?raw'
+import markerVertex from './shaders/marker.vert.glsl?raw'
+import orbitFragment from './shaders/orbit.frag.glsl?raw'
+import orbitVertex from './shaders/orbit.vert.glsl?raw'
 import {
   galaxyVisibility,
   layoutSystems,
@@ -23,13 +32,23 @@ import {
   systemWorldPosition,
 } from './systemLayout'
 
-/** Smallest hover target around a star system, in CSS pixels. */
+/** Smallest hover target around a star system, in CSS pixels (also the marker ring's smallest radius). */
 const MIN_REACH = 26
+/** The overlay's look, matching the constellations: 1 px lines in #7FA6D9. */
+const LINE = '#7FA6D9'
+const LINE_LIT = '#E6EEFF'
+/** Planet dots seen from across the galaxy, CSS pixels. */
+const DOT_SIZE = 3.6
 
 /**
- * The Projects section's star systems: one per project, sitting in the spiral
- * galaxy and turning with it. Each has a glowing star, faint orbits, and one
- * small planet per technology the project uses.
+ * The Projects section's star systems: one per project, sitting on the spiral
+ * galaxy's arms and turning with it. Each has a star (drawn like the hero
+ * stars among the particles), one planet per technology the project uses,
+ * and, drawn crisply on top in the overlay (see overlay.tsx), its orbits and
+ * a thin marker ring.
+ *
+ * From across the galaxy the planets are coloured dots; warp in and they
+ * become small lit worlds circling their star.
  *
  * Point at a system to see the project's name; click (or tap) it to warp in.
  * While visiting, point at a planet to see which technology it is.
@@ -63,20 +82,48 @@ export function StarSystems() {
     [systems],
   )
 
+  // One square per orbit, lying in the orbital plane (orbit.frag.glsl draws the circle).
   const orbitGeometry = useMemo(() => {
-    const white = new THREE.Color('#ffffff')
-    return createLineGeometry(
-      systems.flatMap((system) =>
-        system.planets.flatMap((planet, planetIndex) =>
-          circleSegments(system.center, planet.orbit, 96, {
-            color: new THREE.Color(planet.color).lerp(white, 0.35),
-            alpha: 0.18,
-            tag: [system.index, planetIndex],
-          }),
-        ),
-      ),
-    )
+    const geometry = new THREE.InstancedBufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3))
+    geometry.setIndex([0, 1, 2, 2, 1, 3])
+    const center: number[] = []
+    const radius: number[] = []
+    const color: number[] = []
+    const tag: number[] = []
+    planets.forEach(({ system, planet, planetIndex }) => {
+      center.push(...system.center.toArray())
+      radius.push(planet.orbit)
+      color.push(...new THREE.Color(planet.color).toArray())
+      tag.push(system.index, planetIndex)
+    })
+    geometry.setAttribute('aCenter', new THREE.InstancedBufferAttribute(new Float32Array(center), 3))
+    geometry.setAttribute('aRadius', new THREE.InstancedBufferAttribute(new Float32Array(radius), 1))
+    geometry.setAttribute('aColor', new THREE.InstancedBufferAttribute(new Float32Array(color), 3))
+    geometry.setAttribute('aTag', new THREE.InstancedBufferAttribute(new Float32Array(tag), 2))
+    geometry.instanceCount = planets.length
+    return geometry
+  }, [planets])
+
+  // A marker ring around each system, and a dot per planet (moved every frame).
+  const markerGeometry = useMemo(() => {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(systems.flatMap((s) => s.center.toArray()), 3))
+    geometry.setAttribute('aRadius', new THREE.Float32BufferAttribute(systems.map((s) => s.radius), 1))
+    geometry.setAttribute('aIndex', new THREE.Float32BufferAttribute(systems.map((s) => s.index), 1))
+    geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(systems.map((s) => (s.index * 0.618) % 1), 1))
+    return geometry
   }, [systems])
+  const dotGeometry = useMemo(() => {
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(planets.length * 3), 3))
+    geometry.setAttribute(
+      'aColor',
+      new THREE.Float32BufferAttribute(planets.flatMap(({ planet }) => new THREE.Color(planet.color).toArray()), 3),
+    )
+    geometry.setAttribute('aTag', new THREE.Float32BufferAttribute(planets.flatMap(({ system, planetIndex }) => [system.index, planetIndex]), 2))
+    return geometry
+  }, [planets])
 
   // One sphere, drawn once per planet, plus per-planet colour, star and tag.
   const planetGeometry = useMemo(() => {
@@ -100,11 +147,7 @@ export function StarSystems() {
     return geometry
   }, [planets, quality])
 
-  const starMaterial = useMemo(
-    () => createStarMaterial({ pointerPush: false, minPixels: 34, beacon: true, spikes: 0.8 }),
-    [],
-  )
-  const orbitMaterial = useMemo(() => createLineMaterial({ width: 1.3, pointerPush: false }), [])
+  const starMaterial = useMemo(() => createStarMaterial({ pointerPush: false, minPixels: 34, spikes: 0.8 }), [])
   const planetMaterial = useMemo(
     () =>
       new THREE.ShaderMaterial({
@@ -115,27 +158,33 @@ export function StarSystems() {
           uHighlight: { value: -1 },
           uHighlightSub: { value: -1 },
           uHover: { value: 0 },
+          uActive: { value: -1 },
+          uFocus: { value: 0 },
         },
         // Solid worlds: they hide what is behind them (unlike the glowing stars).
         transparent: true,
       }),
     [],
   )
+  const overlay = useMemo(() => createOverlayMaterials(), [])
 
   useEffect(() => () => starGeometry.dispose(), [starGeometry])
   useEffect(() => () => orbitGeometry.dispose(), [orbitGeometry])
+  useEffect(() => () => markerGeometry.dispose(), [markerGeometry])
+  useEffect(() => () => dotGeometry.dispose(), [dotGeometry])
   useEffect(() => () => planetGeometry.dispose(), [planetGeometry])
   useEffect(
     () => () => {
       starMaterial.dispose()
-      orbitMaterial.dispose()
       planetMaterial.dispose()
+      Object.values(overlay).forEach((material) => material.dispose())
     },
-    [starMaterial, orbitMaterial, planetMaterial],
+    [starMaterial, planetMaterial, overlay],
   )
 
   // ── Per-frame state ──────────────────────────────────────────────────────────
   const group = useRef<THREE.Group>(null)
+  const overlayGroup = useRef<THREE.Group>(null)
   const planetMesh = useRef<THREE.InstancedMesh>(null)
   const scratch = useMemo(
     () => ({ position: new THREE.Vector3(), matrix: new THREE.Matrix4() }),
@@ -161,7 +210,7 @@ export function StarSystems() {
     return () => window.removeEventListener('click', onClick)
   }, [systemScreen, systemReach])
 
-  useFrame((_, delta) => {
+  useFrame((frame, delta) => {
     const state = live.current
     const store = useStore.getState()
     const time = clock.time
@@ -174,43 +223,56 @@ export function StarSystems() {
     state.browsing = active === null && visible > 0.6
 
     const root = group.current
-    if (!root) return
-    root.visible = visible > 0.001
+    const marks = overlayGroup.current
+    if (!root || !marks) return
+    root.visible = marks.visible = visible > 0.001
     if (!root.visible) {
       if (state.litSystem !== -1 || state.litPlanet !== -1) light(-1, -1)
       setPointing(false)
       return
     }
 
-    // Ride along with the galaxy's spin and tilt.
+    // Ride along with the galaxy's spin and tilt (the overlay marks too).
     getGalaxyMatrix(time, root.matrix)
     root.matrixWorldNeedsUpdate = true
+    marks.matrix.copy(root.matrix)
+    marks.matrixWorldNeedsUpdate = true
 
-    // Planets: move each one along its orbit. Growing them in with `visible`
-    // makes the systems "condense" as the galaxy forms. Seen from across the
-    // galaxy they are drawn larger than life, or they would be specks.
+    // Planets: move each one along its orbit — the lit spheres (seen up close)
+    // and the dots (seen from afar). Growing the spheres in with `visible`
+    // makes the systems "condense" as the galaxy forms.
     const mesh = planetMesh.current
-    if (mesh) {
-      const grow = (0.3 + 0.7 * visible) * THREE.MathUtils.lerp(1.7, 1, rig.warp)
-      planets.forEach(({ system, planet }, i) => {
-        planetOffset(planet, time, scratch.position).add(system.center)
-        const radius = planet.size * grow
+    const dots = dotGeometry.getAttribute('position') as THREE.BufferAttribute
+    planets.forEach(({ system, planet }, i) => {
+      planetOffset(planet, time, scratch.position).add(system.center)
+      dots.setXYZ(i, scratch.position.x, scratch.position.y, scratch.position.z)
+      if (mesh) {
+        const radius = planet.size * (0.3 + 0.7 * visible)
         scratch.matrix.makeScale(radius, radius, radius).setPosition(scratch.position)
         mesh.setMatrixAt(i, scratch.matrix)
-      })
-      mesh.instanceMatrix.needsUpdate = true
-    }
-
-    starMaterial.uniforms.uVisible.value = visible
-    orbitMaterial.uniforms.uVisible.value = visible
-    planetMaterial.uniforms.uVisible.value = Math.min(1, visible * 1.5)
+      }
+    })
+    dots.needsUpdate = true
+    if (mesh) mesh.instanceMatrix.needsUpdate = true
 
     // The system being visited glows a little brighter as we arrive.
     const visiting = active ?? -1
+    starMaterial.uniforms.uVisible.value = visible
     starMaterial.uniforms.uActive.value = visiting
     starMaterial.uniforms.uFocus.value = rig.warp
-    orbitMaterial.uniforms.uActive.value = visiting
-    orbitMaterial.uniforms.uFocus.value = rig.warp
+    // The stars' spikes turn with the galaxy, like the particles' (see particles.vert.glsl).
+    starMaterial.uniforms.uSpikeAngle.value = -time * GALAXY_SHAPE.spin
+    planetMaterial.uniforms.uVisible.value = Math.min(1, visible * 1.5)
+    planetMaterial.uniforms.uActive.value = visiting
+    planetMaterial.uniforms.uFocus.value = rig.warp
+    for (const material of Object.values(overlay)) {
+      material.uniforms.uVisible.value = visible
+      material.uniforms.uActive.value = visiting
+      material.uniforms.uFocus.value = rig.warp
+      material.uniforms.uPixelRatio.value = frame.viewport.dpr
+    }
+    overlay.marker.uniforms.uViewportHeight.value = frame.size.height * frame.viewport.dpr
+    overlay.marker.uniforms.uTime.value = time
 
     // ── What is the visitor pointing at? ──────────────────────────────────────
     const canHover = pointer.active && pointer.type !== 'touch'
@@ -252,8 +314,8 @@ export function StarSystems() {
 
     state.hover = THREE.MathUtils.damp(state.hover, litSystem >= 0 ? 1 : 0, 10, delta)
     starMaterial.uniforms.uHover.value = state.hover
-    orbitMaterial.uniforms.uHover.value = state.hover
     planetMaterial.uniforms.uHover.value = state.hover
+    for (const material of Object.values(overlay)) material.uniforms.uHover.value = state.hover
 
     // Keep the label beside whatever is lit.
     if (litPlanet >= 0) {
@@ -277,8 +339,10 @@ export function StarSystems() {
     if (planet) {
       // A planet in the system being visited.
       starMaterial.uniforms.uHighlight.value = -1
-      orbitMaterial.uniforms.uHighlight.value = systemIndex
-      orbitMaterial.uniforms.uHighlightSub.value = planetIndex
+      for (const material of Object.values(overlay)) {
+        material.uniforms.uHighlight.value = systemIndex
+        material.uniforms.uHighlightSub.value = planetIndex
+      }
       planetMaterial.uniforms.uHighlight.value = systemIndex
       planetMaterial.uniforms.uHighlightSub.value = planetIndex
       store.setLitPlanet(planetIndex)
@@ -286,8 +350,10 @@ export function StarSystems() {
     } else {
       // A whole system, or nothing.
       starMaterial.uniforms.uHighlight.value = systemIndex
-      orbitMaterial.uniforms.uHighlight.value = systemIndex
-      orbitMaterial.uniforms.uHighlightSub.value = -1
+      for (const material of Object.values(overlay)) {
+        material.uniforms.uHighlight.value = systemIndex
+        material.uniforms.uHighlightSub.value = -1
+      }
       planetMaterial.uniforms.uHighlight.value = -1
       store.setLitPlanet(null)
       store.setTooltip(
@@ -313,15 +379,72 @@ export function StarSystems() {
 
   return (
     // The group's matrix is the galaxy's spin and tilt, set by hand each frame.
-    <group ref={group} matrixAutoUpdate={false} visible={false}>
-      <instancedMesh
-        ref={planetMesh}
-        args={[planetGeometry, planetMaterial, planets.length]}
-        frustumCulled={false}
-        renderOrder={1}
-      />
-      <mesh geometry={orbitGeometry} material={orbitMaterial} frustumCulled={false} renderOrder={2} />
-      <mesh geometry={starGeometry} material={starMaterial} frustumCulled={false} renderOrder={3} />
-    </group>
+    <>
+      <group ref={group} matrixAutoUpdate={false} visible={false}>
+        <instancedMesh
+          ref={planetMesh}
+          args={[planetGeometry, planetMaterial, planets.length]}
+          frustumCulled={false}
+          renderOrder={1}
+        />
+        <mesh geometry={starGeometry} material={starMaterial} frustumCulled={false} renderOrder={3} />
+      </group>
+      {createPortal(
+        <group ref={overlayGroup} matrixAutoUpdate={false} visible={false}>
+          <mesh geometry={orbitGeometry} material={overlay.orbit} frustumCulled={false} renderOrder={10} />
+          <points geometry={dotGeometry} material={overlay.dot} frustumCulled={false} renderOrder={11} />
+          <points geometry={markerGeometry} material={overlay.marker} frustumCulled={false} renderOrder={12} />
+        </group>,
+        overlayScene,
+      )}
+    </>
   )
+}
+
+/** A CSS colour as raw sRGB numbers, for the overlay (drawn straight to the screen, no conversion). */
+function srgb(hex: string) {
+  const channel = (i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16) / 255
+  return new THREE.Vector3(channel(0), channel(1), channel(2))
+}
+
+/** The overlay's materials: orbits, planet dots and marker rings, all crisp and in screen colours. */
+function createOverlayMaterials() {
+  const uniforms = () => ({
+    uVisible: { value: 0 },
+    uHighlight: { value: -1 },
+    uHighlightSub: { value: -1 },
+    uHover: { value: 0 },
+    uActive: { value: -1 },
+    uFocus: { value: 0 },
+    uPixelRatio: { value: 1 },
+  })
+  const common = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide } as const
+  return {
+    orbit: new THREE.ShaderMaterial({
+      vertexShader: `${highlightGlsl}\n${orbitVertex}`,
+      fragmentShader: orbitFragment,
+      uniforms: { ...uniforms(), uLine: { value: srgb(LINE) }, uWidth: { value: 1 } },
+      ...common,
+    }),
+    dot: new THREE.ShaderMaterial({
+      vertexShader: `${highlightGlsl}\n${dotVertex}`,
+      fragmentShader: dotFragment,
+      uniforms: { ...uniforms(), uSize: { value: DOT_SIZE } },
+      ...common,
+    }),
+    marker: new THREE.ShaderMaterial({
+      vertexShader: `${highlightGlsl}\n${markerVertex}`,
+      fragmentShader: markerFragment,
+      uniforms: {
+        ...uniforms(),
+        uLine: { value: srgb(LINE) },
+        uLit: { value: srgb(LINE_LIT) },
+        uShade: { value: srgb('#04050A') },
+        uViewportHeight: { value: 1080 },
+        uMinRadius: { value: MIN_REACH * 0.62 },
+        uTime: { value: 0 },
+      },
+      ...common,
+    }),
+  }
 }

@@ -16,8 +16,10 @@ varying vec3 vColor;
 varying float vLatitude;
 varying float vSeed;
 varying float vLit;
+varying float vShow;
 
 void main() {
+  if (vShow * uVisible < 0.01) discard;
   vec3 normal = normalize(vNormal);
   vec3 toLight = normalize(vToLight);
   vec3 toCamera = normalize(vToCamera);
@@ -38,5 +40,5 @@ void main() {
              + vColor * rim * (0.2 + 0.9 * day) * 0.9  // atmosphere
              + vColor * rim * vLit * 1.4;              // brighter halo when pointed at
 
-  gl_FragColor = vec4(color, uVisible);
+  gl_FragColor = vec4(color, uVisible * vShow);
 }

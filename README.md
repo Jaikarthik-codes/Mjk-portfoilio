@@ -102,17 +102,19 @@ src/
       atlas.ts                 where each star-atlas figure sits behind its stars
       Constellations.tsx       stars, lines (drawn in), atlas figures, labels; drawn after tone mapping
     nova/SupernovaFlash.tsx    the supernova's flash and shock ring
+    overlay.tsx                the overlay pass: crisp marks drawn after tone mapping (constellations, orbits)
     GasStack.tsx, gasState.ts  (see above)
     projects/
-      systemLayout.ts          where each project's star system and planets go
-      StarSystems.tsx          stars, orbits and planets; hover and click to warp
+      systemLayout.ts          where each project's star system and planets go (on the galaxy's arms)
+      StarSystems.tsx          stars, planets, and their overlay orbits, dots and markers; hover and click to warp
+      shaders/                 orbit rings, planet dots and marker rings (overlay)
     warp/                      hyperspace streaks and the colour-fringing effect
     shapeGenerators/           every shape: sampled from the pictures (index.ts), the name (text.ts), the star field (field.ts)
     shaders/
       particles.vert.glsl      the morph engine (start reading here)
       particles.frag.glsl      draws each particle: Gaussian core, and spikes for hero stars
       pointer.glsl             cursor gravity, shared by several shaders
-      lines.*, sprite.vert, star.frag   orbits and star-system stars
+      sprite.vert, star.frag   the star-system stars
       planet.*                 lit planets with cloud bands and atmosphere
       streak.*, warp.frag      hyperspace streaks and the warp's chromatic aberration
       noise.glsl               smooth-noise helpers
@@ -212,6 +214,6 @@ and the flight times at the top of `src/journey/warp.ts`.
   - [x] **A. Look lab** — each picture's two-layer look next to its reference (`/lab`)
   - [x] **B. Looks wired into the scroll** — sampled particle shapes, gas crossfades, HDR + ACES + bloom, space black, tiers, reduced motion
   - [x] **C. Constellations and the supernova contact section** — real constellations with atlas figures, draw-in, labels on hover/focus/tap; collapse, flash and shock ring; simple view, resume, credits; ultra tier
-- [ ] Finish 3 in the new look (star systems, panels)
+- [x] **Phase 3 finished in the new look** — hero-style system stars, crisp 1 px orbits, planet dots and marker rings drawn after tone mapping; lit worlds and softened gas when you warp in; space-black glass panels
 - [ ] 4. Explore mode (optional — hook in `src/features/explore.ts`)
 - [ ] 5. Loader, sound (optional — hook in `src/features/audio.ts`), final polish

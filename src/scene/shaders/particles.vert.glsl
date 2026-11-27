@@ -322,7 +322,7 @@ void main() {
     float d = distance(aGalaxy, uSystems[i].xyz) / uSystems[i].w;
     pocket = min(pocket, smoothstep(0.3, 1.2, d));
   }
-  alpha *= mix(1.0, 0.2 + 0.8 * pocket, galaxy);
+  alpha *= mix(1.0, 0.45 + 0.55 * pocket, galaxy);
 
   // Visiting a star system: clear the dust around it and dim the rest.
   float clearing = smoothstep(uFocusRadius * 0.55, uFocusRadius * 1.5, distance(pos, uFocusCenter));

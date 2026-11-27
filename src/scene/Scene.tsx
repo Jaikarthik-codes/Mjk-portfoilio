@@ -7,6 +7,7 @@ import { CAMERA, QUALITY } from './config'
 import { Effects } from './Effects'
 import { FrameTicker } from './frame'
 import { GasStack } from './GasStack'
+import { OverlayPass } from './overlay'
 import { SupernovaFlash } from './nova/SupernovaFlash'
 import { ParticleSystem } from './ParticleSystem'
 import { PointerTracker } from './pointer'
@@ -51,6 +52,7 @@ export function Scene({ references }: { references: ReferenceImages }) {
       <SupernovaFlash />
 
       <Effects />
+      <OverlayPass />
       <IntroSequence />
     </Canvas>
   )

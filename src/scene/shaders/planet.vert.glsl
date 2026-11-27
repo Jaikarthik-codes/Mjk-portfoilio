@@ -13,6 +13,8 @@ attribute float aSeed;        // random 0..1, varies the surface bands
 uniform float uHighlight;     // system being lit up (-1 = none) …
 uniform float uHighlightSub;  // … and the planet in it (-1 = none)
 uniform float uHover;         // 0..1
+uniform float uActive;        // the system being visited (-1 = none) …
+uniform float uFocus;         // … and how close we are to it, 0..1
 
 varying vec3 vNormal;         // surface direction (world space)
 varying vec3 vToLight;        // from this point toward the star
@@ -21,6 +23,7 @@ varying vec3 vColor;
 varying float vLatitude;      // -1 (south pole) … 1 (north pole)
 varying float vSeed;
 varying float vLit;
+varying float vShow;          // 0..1: only the visited system's planets are drawn as worlds (from afar they are dots)
 
 void main() {
   vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -36,6 +39,7 @@ void main() {
   vLatitude = normal.y;
   vSeed = aSeed;
   vLit = (aTag.x == uHighlight && aTag.y == uHighlightSub) ? uHover : 0.0;
+  vShow = aTag.x == uActive ? smoothstep(0.2, 0.6, uFocus) : 0.0;
 
   gl_Position = projectionMatrix * viewMatrix * world;
 }

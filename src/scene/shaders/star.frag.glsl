@@ -1,25 +1,25 @@
 // ─────────────────────────────────────────────────────────────────────────────
-//  STAR FRAGMENT SHADER
-//  Paints one star inside its square, entirely from maths (no image files):
-//    core   — a tiny white-hot centre
-//    glow   — a wide soft halo in the star's colour
-//    spikes — the four-pointed cross that bright stars show in telescope photos
-//    ring   — a thin circle that closes in when you hover the star
-//    beacon — (star systems only) a ripple that pulses outward now and then,
-//             hinting "you can click this"
+//  STAR FRAGMENT SHADER (the star at the heart of each project's system)
+//  Drawn like the hero stars among the particles, in the same light:
+//    core   — a white-hot Gaussian centre, bright enough to bloom
+//    corona — a soft glow in the star's colour
+//    spikes — the thin four-pointed cross a telescope adds to bright stars,
+//             turning with the galaxy like the particles' spikes
+//  The system's marker ring, orbits and planet dots are drawn crisply on top,
+//  after tone mapping (see projects/StarSystems.tsx).
 // ─────────────────────────────────────────────────────────────────────────────
 
 uniform float uTime;
-uniform float uBeacon;   // 1 for star systems, 0 for skill stars
-uniform float uSpikes;   // how strong the four-pointed cross is
+uniform float uSpikes;      // how strong the cross is
+uniform float uSpikeAngle;  // the galaxy's turn, so the spikes match the particles'
 
 varying vec2 vCorner;    // -1..1 across the square
 varying vec3 vColor;
 varying float vLit;      // 0..1 — this star is lit up
-varying float vGroupLit; // 0..1 — its group is lit up
+varying float vGroupLit;
 varying float vSeed;
 varying float vAlpha;
-varying float vFar;      // 1 when the star is far away and small on screen
+varying float vFar;      // 1 when the star is far away and held at its minimum size
 
 mat2 rotate(float angle) {
   float s = sin(angle);
@@ -28,39 +28,26 @@ mat2 rotate(float angle) {
 }
 
 void main() {
-  float d = length(vCorner);              // 0 at the centre, 1 at the edge of the circle
-  if (d > 1.0) discard;                   // the square's corners stay empty
+  float d = length(vCorner);
+  if (d > 1.0) discard;
 
-  // Gentle twinkle, each star at its own rhythm.
-  float twinkle = 0.85 + 0.15 * sin(uTime * (1.3 + vSeed * 1.7) + vSeed * 40.0);
+  // A slow shimmer, each star at its own pace.
+  float shimmer = 0.93 + 0.07 * sin(uTime * (1.1 + vSeed * 1.3) + vSeed * 40.0);
 
-  // Tight white centre. Far away the whole star is only a few dozen pixels
-  // across, so the core takes up more of it, or it would vanish.
-  float core = exp(-d * d * mix(260.0, 45.0, vFar));
-  // Soft halo, plus a faint wide skirt that reaches exactly zero at the edge.
-  float glow = exp(-d * 6.0) * 0.55 + pow(1.0 - d, 4.0) * 0.12;
+  // Far away the whole star is a few dozen pixels across, so the core takes up
+  // more of it; up close it is a small hot centre in a wide corona.
+  float sigma = mix(0.055, 0.12, vFar);
+  float core = exp(-d * d / (2.0 * sigma * sigma));
+  float corona = exp(-d / mix(0.17, 0.2, vFar)) * 0.45 + pow(1.0 - d, 3.0) * mix(0.12, 0.05, vFar);
 
-  // The cross: two very thin bright bands, fading toward the tips, slowly turning.
-  vec2 p = rotate(0.35 + uTime * 0.03 + vSeed * 3.0) * vCorner;
-  float spikes = (exp(-abs(p.x) * 70.0) + exp(-abs(p.y) * 70.0)) * pow(1.0 - d, 3.0);
-  spikes *= uSpikes * (0.7 + 0.6 * vLit);
+  vec2 a = abs(rotate(uSpikeAngle) * vCorner);
+  float thin = mix(0.005, 0.016, vFar);
+  float spikes = (exp(-a.y / thin) * exp(-a.x * 3.2) + exp(-a.x / thin) * exp(-a.y * 3.2)) * uSpikes;
 
-  // Hover ring: starts wide and faint, closes in to hug the star.
-  float ringRadius = mix(0.98, 0.74, vLit);
-  float ring = smoothstep(0.035, 0.0, abs(d - ringRadius)) * vLit * 0.8;
-
-  // Beacon: a ripple every ~3 seconds, starting at the star and fading as it
-  // spreads. Only from afar — once you have arrived there is nothing to invite.
-  float wave = fract(uTime * 0.32 + vSeed);
-  float beacon = smoothstep(0.04, 0.0, abs(d - wave)) * pow(1.0 - wave, 2.0) * 0.8 * uBeacon * vFar * (1.0 - vLit);
-
-  float brightness = twinkle * (1.0 + 0.5 * vGroupLit + 0.6 * vLit);
   vec3 white = vec3(1.0, 0.98, 0.95);
-  vec3 color = vColor * (glow + spikes) * brightness * (1.0 + 0.6 * vFar)
-             + mix(vColor, white, 0.75) * core * 1.6
-             + mix(vColor, white, 0.4) * (ring + beacon);
+  vec3 color = vColor * (corona + spikes * 0.9) * 1.5 * (1.0 + 0.7 * vLit)
+             + mix(vColor, white, 0.7) * core * (2.4 + 1.6 * vLit);
 
-  // Fade to nothing at the edge of the circle so the square never shows.
-  float edge = smoothstep(1.0, 0.85, d);
-  gl_FragColor = vec4(color, edge * vAlpha);
+  float edge = smoothstep(1.0, 0.8, d);
+  gl_FragColor = vec4(color * shimmer * edge * vAlpha, 1.0);
 }

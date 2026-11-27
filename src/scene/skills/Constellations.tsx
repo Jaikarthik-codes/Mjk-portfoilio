@@ -9,6 +9,7 @@ import { placeTitle } from '../../ui/titleAnchors'
 import { moveTooltip } from '../../ui/tooltipAnchor'
 import { SHAPE_INDEX } from '../config'
 import { frameUniforms } from '../frame'
+import { overlayScene } from '../overlay'
 import { isPageControl, nearest, toScreen, type ScreenPoint } from '../picking'
 import { pointer } from '../pointer'
 import pointerGlsl from '../shaders/pointer.glsl?raw'
@@ -86,14 +87,12 @@ interface Line {
  * written here and the lines stay crisp.
  */
 export function Constellations() {
-  const gl = useThree((state) => state.gl)
   const camera = useThree((state) => state.camera)
   const size = useThree((state) => state.size)
   const portrait = size.width < size.height
 
   const field = useMemo(() => layoutConstellations(content.skills, portrait), [portrait])
   const { stars, lines } = useMemo(() => planDrawing(field), [field])
-  const overlay = useMemo(() => new THREE.Scene(), [])
 
   const starGeometry = useMemo(() => createStarGeometry(stars), [stars])
   const lineGeometry = useMemo(() => createLineGeometry(stars, lines), [stars, lines])
@@ -210,20 +209,17 @@ export function Constellations() {
     if (lit >= 0) moveTooltip(screen[lit].x, screen[lit].y, 22)
   })
 
-  // Draw the constellations on top of the finished picture: after the effects
-  // (priority 1) have drawn the scene to the screen.
+  // Sizes for the overlay pass (see overlay.tsx), which draws these on top of the finished picture.
+  const group = useRef<THREE.Group>(null)
   useFrame((state) => {
-    if (live.current.visible < 0.01) return
+    const visible = live.current.visible >= 0.01
+    if (group.current) group.current.visible = visible
+    if (!visible) return
     const { star, line } = materials
     star.uniforms.uPixelRatio.value = state.viewport.dpr
     line.uniforms.uPixelRatio.value = state.viewport.dpr
     line.uniforms.uViewport.value.set(state.size.width * state.viewport.dpr, state.size.height * state.viewport.dpr)
-    const autoClear = gl.autoClear
-    gl.autoClear = false
-    gl.setRenderTarget(null)
-    gl.render(overlay, camera)
-    gl.autoClear = autoClear
-  }, 2)
+  })
 
   /** Lights up skill star `index` (into skillStars; -1 = none) and tells the rest of the page. */
   function light(index: number) {
@@ -243,7 +239,7 @@ export function Constellations() {
   return (
     <>
       {createPortal(
-        <>
+        <group ref={group} visible={false}>
           {atlases.map(
             (atlas, i) =>
               atlas && (
@@ -254,8 +250,8 @@ export function Constellations() {
           )}
           <mesh geometry={lineGeometry} material={materials.line} frustumCulled={false} renderOrder={1} />
           <points geometry={starGeometry} material={materials.star} frustumCulled={false} renderOrder={2} />
-        </>,
-        overlay,
+        </group>,
+        overlayScene,
       )}
     </>
   )

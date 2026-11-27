@@ -28,6 +28,8 @@ interface Stage {
   strength: number
   /** Where the picture sits (see stageOffset in config.ts). */
   offset: [number, number]
+  /** Softness of the near and far planes (mip levels). */
+  blur: [number, number]
   near: THREE.ShaderMaterial
   far: THREE.ShaderMaterial | null
 }
@@ -59,6 +61,7 @@ export function GasStack({ references }: { references: ReferenceImages }) {
           height: stage.height * stage.gasScale,
           strength: stage.gas,
           offset: stageOffset(shape, scene.aspect),
+          blur: [nearBlur, scene.gas.blur[1]],
           near: createGasMaterial(texture, scene.gas, { blur: nearBlur, seed: 3 + i, time }),
           far: layers === 2 ? createGasMaterial(texture, scene.gas, { blur: scene.gas.blur[1], seed: 11 + i, time }) : null,
         }
@@ -109,8 +112,9 @@ export function GasStack({ references }: { references: ReferenceImages }) {
     // against each other (parallax), which is what gives the gas depth.
     const distance = Math.max(1, camera.position.z)
     const farScale = ((distance + FAR_PLANE) / distance) * 1.06
-    // Dim the gas a little while visiting a star system, so the system reads.
-    const visiting = 1 - 0.35 * rig.warp
+    // While visiting a star system the gas dims, so the system reads, and the
+    // galaxy's gas (close up now) softens, like a lens focused on the system.
+    const visiting = 1 - 0.52 * rig.warp
     const calm = useStore.getState().calm
 
     stages.forEach((stage, i) => {
@@ -125,7 +129,11 @@ export function GasStack({ references }: { references: ReferenceImages }) {
       // Grow and shrink about the centre of the world (where the supernova flashes).
       group.position.set(stage.offset[0] * scale, stage.offset[1] * scale, 0)
       // The galaxy turns with its particles and star systems (see galaxyFrame.ts).
-      if (stage.shape === 'galaxy') group.rotation.z = -clock.time * GALAXY_SHAPE.spin
+      if (stage.shape === 'galaxy') {
+        group.rotation.z = -clock.time * GALAXY_SHAPE.spin
+        stage.near.uniforms.uBlur.value = stage.blur[0] + 1.5 * rig.warp
+        if (stage.far) stage.far.uniforms.uBlur.value = stage.blur[1] + 1.0 * rig.warp
+      }
       // Two planes carry 0.8 + 0.28 of the gas; one on its own carries a little more (as tuned in the lab).
       stage.near.uniforms.uOpacity.value = opacity * (stage.far ? 0.8 : 1.2)
       if (stage.far) {
