@@ -38,6 +38,15 @@ engraving on black and lined up with the real stars (see `scripts/atlas/`).
 Star positions, magnitudes, types and distances (`src/scene/sky/catalogue.ts`) are standard
 J2000 catalogue values for these bright, named stars.
 
+## The Solar System page
+
+`public/solar-system/` has its own credits, kept with it unchanged:
+`public/solar-system/CREDITS.md`. In short: Earth and Moon textures from the
+three.js examples (r184, MIT, `assets/LICENSE-three.txt`); star and Milky Way
+data from d3-celestial by Olaf Frohn (BSD 3-Clause,
+`assets/LICENSE-d3-celestial.txt`); three.js loaded from jsDelivr (MIT); the
+Inter typeface from Google Fonts (SIL Open Font License).
+
 ## On the site
 
 A one-line version of these credits is in the footer of the last chapter,

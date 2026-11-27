@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { content } from '../data/content'
+import { leaveThroughBlack } from '../journey/leave'
 import { SECTION_IDS, type SectionId } from '../journey/sections'
 import { useStore } from '../store/useStore'
 
@@ -76,6 +77,30 @@ export function SectionNav() {
               </li>
             )
           })}
+
+          {/* After the last chapter: the Solar System, on a page of its own. A
+              ring rather than a dot, and its name shows once you reach the end. */}
+          <li>
+            <a
+              href={content.next.href}
+              onClick={leaveThroughBlack}
+              className="group flex items-center justify-end gap-3 py-2.5 pl-6 pr-2"
+            >
+              <span
+                className={`font-mono text-[10px] uppercase tracking-[0.26em] text-white transition-all duration-300 max-sm:sr-only ${
+                  current === SECTION_IDS.length - 1
+                    ? 'opacity-70 group-hover:opacity-100 group-focus-visible:opacity-100'
+                    : 'translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-70 group-focus-visible:translate-x-0 group-focus-visible:opacity-70'
+                }`}
+              >
+                {content.next.label} <span aria-hidden="true">→</span>
+              </span>
+              <span
+                aria-hidden="true"
+                className="block h-2 w-2 rounded-full border border-white/55 transition-colors duration-300 group-hover:border-white"
+              />
+            </a>
+          </li>
         </ol>
       </nav>
     </>

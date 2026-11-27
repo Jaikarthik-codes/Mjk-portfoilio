@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    { "source": "/solar-system/page2.html", "destination": "/after-solar-system.html" }
+  ]
+}

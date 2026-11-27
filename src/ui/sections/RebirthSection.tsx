@@ -1,6 +1,7 @@
 import type { MouseEvent } from 'react'
 import { content } from '../../data/content'
 import { IMAGE_CREDITS } from '../../data/credits'
+import { leaveThroughBlack } from '../../journey/leave'
 import { SectionHeading, SectionShell } from './SectionShell'
 
 /** Back to the top, smoothly unless the visitor has asked for reduced motion. */
@@ -27,11 +28,22 @@ export function RebirthSection() {
           {rebirth.body}
         </p>
 
-        <p className="mt-7 flex flex-wrap items-center justify-center gap-3 text-sm">
+        {/* The journey goes on to the Sun's own family: a page of its own. */}
+        <p className="mt-7">
+          <a
+            href={content.next.href}
+            onClick={leaveThroughBlack}
+            className="interactive inline-block rounded-full bg-white/90 px-5 py-2.5 text-sm text-void transition-colors hover:bg-white"
+          >
+            {content.next.cta} <span aria-hidden="true">→</span>
+          </a>
+        </p>
+
+        <p className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm">
           <a
             href="#origin"
             onClick={startAgain}
-            className="interactive rounded-full bg-white/90 px-4 py-2 text-void transition-colors hover:bg-white"
+            className="interactive rounded-full border border-white/25 px-4 py-2 text-white/85 transition-colors hover:border-white/60 hover:text-white"
           >
             {rebirth.again} <span aria-hidden="true">↑</span>
           </a>

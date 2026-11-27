@@ -1,0 +1,2252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:,">
+<title>A journey through the universe · 1 of 4 · The Solar System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300&display=swap" rel="stylesheet">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body { color: #fff; font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; font-weight: 300;
+         -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: #000; touch-action: none; }
+  #veil { position: fixed; inset: 0; background: #000; opacity: 1; pointer-events: none; }
+  #view.grab { cursor: grab; } #view.grabbing { cursor: grabbing; } #view.point { cursor: pointer; }
+  /* planet names and the time slider: faint, and gone after 3 s without mouse or touch */
+  #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; transition: opacity 1.4s ease; }
+  #labels.on { opacity: 1; transition: opacity 0.4s ease; }
+  .lbl { position: absolute; left: 0; top: 0; font-size: 11px; line-height: 1; letter-spacing: 0.16em; white-space: nowrap; opacity: 0.5;
+         will-change: transform; transition: opacity 0.4s ease; }
+  #time { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); width: 220px; margin-left: -110px; text-align: center;
+          opacity: 0; transition: opacity 1.4s ease; }
+  #time.on { opacity: 0.4; transition: opacity 0.4s ease; }
+  #time.on:hover, #time.on.held { opacity: 0.75; }
+  #rateLbl { font-size: 11px; line-height: 1; letter-spacing: 0.16em; white-space: nowrap; pointer-events: none; }
+  #rate { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: 2px 0 0; padding: 0; background: none;
+          cursor: pointer; touch-action: none; outline: none; }
+  #rate::-webkit-slider-runnable-track { height: 1px; background: rgba(255, 255, 255, 0.55); border: 0; }
+  #rate::-moz-range-track { height: 1px; background: rgba(255, 255, 255, 0.55); border: 0; }
+  #rate::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 11px; height: 11px; margin-top: -5px; border: 0; border-radius: 50%; background: #fff; }
+  #rate::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #fff; }
+  #rate:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.25); }
+  #corner { position: fixed; left: max(24px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); max-width: calc(50% - 150px);
+            font-size: 10.5px; line-height: 1.7; letter-spacing: 0.16em; opacity: 0.3; pointer-events: none; }
+  @media (max-width: 760px) { #corner { bottom: auto; top: max(16px, env(safe-area-inset-top)); max-width: 74%; } }
+  #next { position: fixed; right: max(18px, env(safe-area-inset-right)); top: 50%; width: 56px; height: 56px; margin-top: -28px;
+          padding: 0; border: 0; background: none; color: #fff; opacity: 0; cursor: pointer; display: none;
+          transition: opacity 0.6s ease; outline: none; }
+  #next svg { width: 100%; height: 100%; display: block; }
+  #next.on { opacity: 0.15; }
+  #next.on.lit { opacity: 0.5; }
+  #next:focus-visible { opacity: 0.5; }
+  #note { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 0 32px; text-align: center;
+          font-size: 13px; line-height: 1.8; letter-spacing: 0.2em; opacity: 0.6; }
+  #fps { position: fixed; left: 8px; top: 6px; font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0;
+         opacity: 0.6; display: none; pointer-events: none; white-space: pre; }
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.184.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.184.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="labels" aria-hidden="true"></div>
+<div id="time"><div id="rateLbl" aria-live="polite">1 second = 5 days</div><input id="rate" type="range" min="0" max="1000" step="1" value="839" aria-label="Speed of time"></div>
+<div id="corner">Speeds are real · sizes and distances are not to scale</div>
+<button id="next" type="button" aria-label="Continue to page 2">
+  <svg viewBox="0 0 56 56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 28h27M31 17l11 11-11 11"/></svg>
+</button>
+<div id="veil"></div>
+<div id="note"></div>
+<div id="fps"></div>
+<script type="module">
+/* ============================================================================================
+   PAGE 1 OF 4 · THE SOLAR SYSTEM
+   A live, explorable orrery: all eight planets circling the Sun at once, each at its true pace.
+   World frame: heliocentric, mean ecliptic and equinox of J2000. The ephemerides work in kilometres
+   and seconds; the picture is drawn in compressed "display units" (section 3). Every position is kept in
+   JavaScript doubles and each frame everything is drawn relative to the camera (floating origin).
+   ============================================================================================ */
+
+/* ---------- 1. CONSTANTS AND SMALL MATHS (pure: no DOM, no WebGL) ---------- */
+const DEG = Math.PI / 180, TAU = Math.PI * 2;
+const AU = 149597870.7;          // km. IAU 2012 Resolution B2 (exact definition of the astronomical unit).
+const J2000 = 2451545.0;         // Julian date of the epoch J2000.0.
+const OBLIQ = 23.44 * DEG;       // Obliquity of the ecliptic at J2000 (IAU 1976: 23.4393 deg).
+const K_GAUSS = 0.01720209895;   // rad/day. Gaussian gravitational constant: mean motion of a body at a = 1 au.
+const C_LIGHT = 299792.458;      // km/s (exact). Earth: 499 s = 8.3 min; Saturn at 9.5 au: about 79 min.
+const GM_EARTH = 398600.4418;    // km^3/s^2. IERS Conventions 2010 / WGS84.
+const GM_SATURN = 37931187;      // km^3/s^2. JPL (Jacobson et al. 2006, Saturn system).
+const SUN_R = 695700;            // km. IAU 2015 Resolution B3 nominal solar radius.
+
+const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const vmul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const vmad = (a, b, s) => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
+const vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vlen = a => Math.hypot(a[0], a[1], a[2]);
+const vnorm = a => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const vmix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const vperp = (a, n) => vnorm(vmad(a, n, -vdot(a, n)));          // part of a at right angles to unit n
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const sat = x => clamp(x, 0, 1);
+const mix = (a, b, t) => a + (b - a) * t;
+const smooth = x => { x = sat(x); return x * x * (3 - 2 * x); };
+const smoother = x => { x = sat(x); return x * x * x * (x * (x * 6 - 15) + 10); };
+const sstep = (a, b, x) => smooth((x - a) / (b - a));
+const NORTH = [0, 0, 1];         // ecliptic north
+
+function rotAbout(v, axis, ang) {                                  // Rodrigues rotation of v about a unit axis
+  const c = Math.cos(ang), s = Math.sin(ang), d = vdot(v, axis), x = vcross(axis, v);
+  return [v[0] * c + x[0] * s + axis[0] * d * (1 - c), v[1] * c + x[1] * s + axis[1] * d * (1 - c), v[2] * c + x[2] * s + axis[2] * d * (1 - c)];
+}
+function slerpDir(a, b, t) {                                       // great-circle blend of two unit vectors
+  const d = clamp(vdot(a, b), -1, 1), w = Math.acos(d);
+  if (w < 1e-6) return vnorm(vmix(a, b, t));
+  if (w > Math.PI - 1e-4) { const ax = vperp(Math.abs(a[2]) < 0.9 ? NORTH : [1, 0, 0], a); return rotAbout(a, ax, w * t); }
+  const s = Math.sin(w);
+  return vnorm(vadd(vmul(a, Math.sin((1 - t) * w) / s), vmul(b, Math.sin(t * w) / s)));
+}
+// Camera basis (three.js convention: looks down -Z, +Y up) as a quaternion [x, y, z, w].
+function quatFromLook(f, up) {
+  const r = vnorm(vcross(f, up)), u = vcross(r, f);
+  const m00 = r[0], m10 = r[1], m20 = r[2], m01 = u[0], m11 = u[1], m21 = u[2], m02 = -f[0], m12 = -f[1], m22 = -f[2];
+  const tr = m00 + m11 + m22; let x, y, z, w;
+  if (tr > 0) { const s = 0.5 / Math.sqrt(tr + 1); w = 0.25 / s; x = (m21 - m12) * s; y = (m02 - m20) * s; z = (m10 - m01) * s; }
+  else if (m00 > m11 && m00 > m22) { const s = 2 * Math.sqrt(1 + m00 - m11 - m22); w = (m21 - m12) / s; x = 0.25 * s; y = (m01 + m10) / s; z = (m02 + m20) / s; }
+  else if (m11 > m22) { const s = 2 * Math.sqrt(1 + m11 - m00 - m22); w = (m02 - m20) / s; x = (m01 + m10) / s; y = 0.25 * s; z = (m12 + m21) / s; }
+  else { const s = 2 * Math.sqrt(1 + m22 - m00 - m11); w = (m10 - m01) / s; x = (m02 + m20) / s; y = (m12 + m21) / s; z = 0.25 * s; }
+  return [x, y, z, w];
+}
+function qslerp(a, b, t) {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3], s = 1;
+  if (d < 0) { d = -d; s = -1; }
+  let ka, kb;
+  if (d > 0.9995) { ka = 1 - t; kb = t; } else { const w = Math.acos(d), sw = Math.sin(w); ka = Math.sin((1 - t) * w) / sw; kb = Math.sin(t * w) / sw; }
+  kb *= s;
+  const q = [a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb, a[2] * ka + b[2] * kb, a[3] * ka + b[3] * kb];
+  const l = Math.hypot(q[0], q[1], q[2], q[3]); return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+}
+function qrot(q, v) {                                              // rotate v by quaternion q
+  const [x, y, z, w] = q, t = [2 * (y * v[2] - z * v[1]), 2 * (z * v[0] - x * v[2]), 2 * (x * v[1] - y * v[0])];
+  return [v[0] + w * t[0] + (y * t[2] - z * t[1]), v[1] + w * t[1] + (z * t[0] - x * t[2]), v[2] + w * t[2] + (x * t[1] - y * t[0])];
+}
+function mulberry(seed) {                                          // small deterministic random generator
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+/* ---------- 2. EPHEMERIS ---------- */
+// Equatorial (ICRF/J2000) to ecliptic J2000: rotation about +X by the obliquity.
+function eqToEcl(v) { const c = Math.cos(OBLIQ), s = Math.sin(OBLIQ); return [v[0], c * v[1] + s * v[2], -s * v[1] + c * v[2]]; }
+function raDecToEcl(raDeg, decDeg) {
+  const cd = Math.cos(decDeg * DEG);
+  return eqToEcl([cd * Math.cos(raDeg * DEG), cd * Math.sin(raDeg * DEG), Math.sin(decDeg * DEG)]);
+}
+const jdFromMs = ms => ms / 86400000 + 2440587.5;                  // Unix epoch 1970-01-01 = JD 2440587.5
+
+// Kepler's equation E - e sin E = M, solved by Newton's method (step-limited so it also holds for comets, e > 0.95).
+function solveKepler(M, e) {
+  M -= TAU * Math.round(M / TAU);
+  let E = e < 0.8 ? M + e * Math.sin(M) : (M === 0 ? 0 : Math.sign(M) * Math.min(Math.PI, Math.cbrt(6 * Math.abs(M)) + 0.3));
+  for (let i = 0; i < 40; i++) {
+    let d = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+    if (d > 0.7) d = 0.7; else if (d < -0.7) d = -0.7;
+    E -= d;
+    if (Math.abs(d) < 1e-14) break;
+  }
+  return E;
+}
+// Heliocentric position from classical elements (a in au, angles in radians) -> km, ecliptic J2000.
+function orbitPos(a, e, inc, node, argPeri, M) {
+  const E = solveKepler(M, e);
+  const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  const cw = Math.cos(argPeri), sw = Math.sin(argPeri), cO = Math.cos(node), sO = Math.sin(node), cI = Math.cos(inc), sI = Math.sin(inc);
+  return [((cw * cO - sw * sO * cI) * xp + (-sw * cO - cw * sO * cI) * yp) * AU,
+          ((cw * sO + sw * cO * cI) * xp + (-sw * sO + cw * cO * cI) * yp) * AU,
+          (sw * sI * xp + cw * sI * yp) * AU];
+}
+
+// NASA JPL, "Approximate Positions of the Planets" (E. M. Standish), Table 1: Keplerian elements and their rates,
+// mean ecliptic and equinox of J2000, valid 1800 AD - 2050 AD.  https://ssd.jpl.nasa.gov/planets/approx_pos.html
+// Row 1: a [au], e, I [deg], L [deg], long.peri [deg], long.node [deg].  Row 2: the same per Julian century.
+const JPL_ELEMENTS = {
+  mercury: [[0.38709927, 0.20563593, 7.00497902, 252.25032350, 77.45779628, 48.33076593], [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081]],
+  venus:   [[0.72333566, 0.00677672, 3.39467605, 181.97909950, 131.60246718, 76.67984255], [0.00000390, -0.00004107, -0.00078890, 58517.81538729, 0.00268329, -0.27769418]],
+  emb:     [[1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0.0], [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0.0]],
+  mars:    [[1.52371034, 0.09339410, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343]],
+  jupiter: [[5.20288700, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909], [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106]],
+  saturn:  [[9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448], [-0.00125060, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794]],
+  uranus:  [[19.18916464, 0.04725744, 0.77263783, 313.23810451, 170.95427630, 74.01692503], [-0.00196176, -0.00004397, -0.00242939, 428.48202785, 0.40805281, 0.04240589]],
+  neptune: [[30.06992276, 0.00859048, 1.77004347, -55.12002969, 44.96476227, 131.78422574], [0.00026291, 0.00005105, 0.00035372, 218.45945325, -0.32241464, -0.00508664]],
+};
+// Sidereal orbital periods [days] (NASA Planetary Fact Sheets). Once anchored (anchorPeriods), each planet starts at the
+// mean longitude Table 1 gives for that moment and then advances at exactly these rates, so the speeds compare exactly.
+const PERIOD_DAYS = { mercury: 87.97, venus: 224.70, emb: 365.26, mars: 686.98, jupiter: 4332.6, saturn: 10759, uranus: 30687, neptune: 60190 };
+const L_ANCHOR = { jd: null, L: {} };
+function jplElements(key, jd) {
+  const T = (jd - J2000) / 36525, el = JPL_ELEMENTS[key], v = i => el[0][i] + el[1][i] * T;
+  const a = v(0), e = v(1), I = v(2) * DEG, wb = v(4) * DEG, Om = v(5) * DEG;
+  const L = (L_ANCHOR.jd === null ? v(3) : L_ANCHOR.L[key] + 360 / PERIOD_DAYS[key] * (jd - L_ANCHOR.jd)) * DEG;
+  return { a, e, I, Om, w: wb - Om, M: L - wb };                   // omega = long.peri - long.node, M = L - long.peri
+}
+function anchorPeriods(jd0) {
+  const T = (jd0 - J2000) / 36525;
+  for (const k in PERIOD_DAYS) L_ANCHOR.L[k] = JPL_ELEMENTS[k][0][3] + JPL_ELEMENTS[k][1][3] * T;
+  L_ANCHOR.jd = jd0;
+}
+function jplPos(key, jd) { const o = jplElements(key, jd); return orbitPos(o.a, o.e, o.I, o.Om, o.w, o.M); }
+
+// The Moon, geocentric, km. Leading periodic terms of the lunar theory (Meeus, "Astronomical Algorithms" 2nd ed., ch. 47;
+// the same series as the Astronomical Almanac low-precision formulae). Good to a few tenths of a degree.
+// Mean longitude rate 13.176396 deg/day = one sidereal month of 27.32 days.
+function moonGeo(jd) {
+  const d = jd - J2000, T = d / 36525;
+  const Lp = (218.316 + 13.176396 * d) * DEG, Mp = (134.963 + 13.064993 * d) * DEG, F = (93.272 + 13.229350 * d) * DEG;
+  const D = (297.850 + 12.190749 * d) * DEG, Ms = (357.529 + 0.98560028 * d) * DEG;
+  let lon = Lp + (6.289 * Math.sin(Mp) + 1.274 * Math.sin(2 * D - Mp) + 0.658 * Math.sin(2 * D) + 0.214 * Math.sin(2 * Mp)
+            - 0.186 * Math.sin(Ms) - 0.114 * Math.sin(2 * F)) * DEG;
+  lon -= 1.39697 * T * DEG;                                        // general precession: ecliptic of date -> J2000
+  const lat = (5.128 * Math.sin(F) + 0.281 * Math.sin(Mp + F) + 0.278 * Math.sin(Mp - F) + 0.173 * Math.sin(2 * D - F)) * DEG;
+  const r = 385000.56 - 20905.36 * Math.cos(Mp) - 3699.11 * Math.cos(2 * D - Mp) - 2955.97 * Math.cos(2 * D) - 569.93 * Math.cos(2 * Mp);
+  const cl = Math.cos(lat);
+  return [r * cl * Math.cos(lon), r * cl * Math.sin(lon), r * Math.sin(lat)];
+}
+const MOON_MASS_FRACTION = 1 / (1 + 81.30057);                     // Moon / (Earth + Moon), JPL DE440 mass ratio 81.30057
+
+// Physical data. Equatorial radii and flattening: IAU WGCCRE 2015 report (Archinal et al. 2018) and NASA Planetary Fact Sheets.
+// pole = ICRF right ascension, declination of the north pole at J2000 [deg]; W = prime-meridian angle [deg at J2000, deg/day]
+// (IAU WGCCRE 2015). These poles reproduce the axial tilts Earth 23.44, Mars 25.19, Jupiter 3.13, Saturn 26.73, Uranus 97.77 deg,
+// and the W rates are the sidereal rotation periods: Sun 25.38 d, Mercury 58.65 d, Venus 243.02 d (retrograde), Earth 23.93 h,
+// Mars 24.62 h, Jupiter 9.93 h (System III), Saturn 10.66 h, Uranus 17.24 h (retrograde), Neptune 16.11 h.
+const PLANETS = {
+  sun:     { R: SUN_R,    f: 0,        pole: [286.13, 63.87],    W: [84.176, 14.1844] },
+  mercury: { R: 2439.7,   f: 0,        pole: [281.0103, 61.4155], W: [329.5988, 6.1385108],  key: 'mercury' },
+  venus:   { R: 6051.8,   f: 0,        pole: [272.76, 67.16],    W: [160.20, -1.4813688],    key: 'venus' },
+  earth:   { R: 6378.137, f: 1 / 298.257, pole: [0, 90],          W: [280.46061837, 360.98564736629] },   // W = Greenwich mean sidereal time (Meeus eq. 12.4)
+  mars:    { R: 3396.19,  f: 0.00589,  pole: [317.681, 52.887],  W: [176.630, 350.89198226], key: 'mars' },
+  jupiter: { R: 71492,    f: 0.06487,  pole: [268.057, 64.495],  W: [284.95, 870.536],       key: 'jupiter' },   // flattening 0.065
+  saturn:  { R: 60268,    f: 0.09796,  pole: [40.589, 83.537],   W: [38.90, 810.7939024],    key: 'saturn' },    // flattening 0.098; pole RA 40.59, Dec 83.54
+  uranus:  { R: 25559,    f: 0.02293,  pole: [257.311, -15.175], W: [203.81, -501.1600928],  key: 'uranus' },
+  neptune: { R: 24764,    f: 0.01708,  pole: [299.36, 43.46],    W: [253.18, 536.3128492],   key: 'neptune' },
+};
+for (const k in PLANETS) PLANETS[k].p = raDecToEcl(PLANETS[k].pole[0], PLANETS[k].pole[1]);
+
+function earthPos(jd) { return vmad(jplPos('emb', jd), moonGeo(jd), -MOON_MASS_FRACTION); }   // Earth = barycentre - Moon offset
+function planetPos(name, jd) {
+  if (name === 'sun') return [0, 0, 0];
+  if (name === 'earth') return earthPos(jd);
+  return jplPos(PLANETS[name].key, jd);
+}
+// Body-fixed axes in world coordinates: z = north pole, x = prime meridian on the equator. IAU convention:
+// W is measured along the body's equator, eastward from the node Q where it rises through the ICRF equator.
+// The spin angle W is passed in [deg]: the page integrates it each frame, so a spin can be slowed (section 3).
+const spinW = (name, jd) => PLANETS[name].W[0] + PLANETS[name].W[1] * (jd - J2000);
+function planetFrameW(name, Wdeg) {
+  const P = PLANETS[name], W = Wdeg % 360 * DEG;
+  if (name === 'earth') {                                          // pole = ICRF north; x = Greenwich meridian
+    return { x: eqToEcl([Math.cos(W), Math.sin(W), 0]), y: eqToEcl([-Math.sin(W), Math.cos(W), 0]), z: P.p };
+  }
+  const q = vnorm(vcross(eqToEcl([0, 0, 1]), P.p)), m = vcross(P.p, q);
+  const x = vadd(vmul(q, Math.cos(W)), vmul(m, Math.sin(W)));
+  return { x, y: vcross(P.p, x), z: P.p };
+}
+// Fixed reference axes in a planet's equatorial plane (for moon orbits and Saturn's rings): ex points along the
+// ecliptic X axis projected into the plane, ey is 90 deg prograde.
+function equatorAxes(name) { const p = PLANETS[name].p, ex = vperp([1, 0, 0], p); return { ex, ey: vcross(p, ex), ez: p }; }
+
+// Moons. a [km] and sidereal period P [days]: JPL "Planetary Satellite Mean Elements"; radii: NASA fact sheets.
+// Moon 27.32 d; Phobos 0.32 d; Io 1.77, Europa 3.55, Ganymede 7.15, Callisto 16.69 d; Titan 15.95 d.
+// L0 = mean longitude at the epoch [deg]. For the Galilean moons these are the real mean longitudes of Lieske's theory
+// (Meeus ch. 44, epoch JD 2443000.5), measured here in Jupiter's equatorial plane (good to a few degrees). The other
+// phases are not ephemeris-accurate: only the periods, distances and directions of travel are real.
+// Our Moon is added at start-up (addEarthMoon), in the plane and at the place the lunar series gives for that moment.
+const MOONS = [
+  { id: 'phobos',    parent: 'mars',    a: 9376,    P: 0.31891,  R: 11.1,   L0: 0,         ep: J2000, inc: 1.08 },
+  { id: 'io',        parent: 'jupiter', a: 421800,  P: 1.769138, R: 1821.6, L0: 106.07719, ep: 2443000.5, inc: 0 },
+  { id: 'europa',    parent: 'jupiter', a: 671100,  P: 3.551181, R: 1560.8, L0: 175.73161, ep: 2443000.5, inc: 0.47 },
+  { id: 'ganymede',  parent: 'jupiter', a: 1070400, P: 7.154553, R: 2634.1, L0: 120.55883, ep: 2443000.5, inc: 0.2 },
+  { id: 'callisto',  parent: 'jupiter', a: 1882700, P: 16.689018, R: 2410.3, L0: 84.44459, ep: 2443000.5, inc: 0.2 },
+  { id: 'enceladus', parent: 'saturn',  a: 238040,  P: 1.370218, R: 252.1,  L0: 200,       ep: J2000, inc: 0 },
+  { id: 'rhea',      parent: 'saturn',  a: 527070,  P: 4.518212, R: 763.8,  L0: 320,       ep: J2000, inc: 0.35 },
+  { id: 'titan',     parent: 'saturn',  a: 1221870, P: 15.945421, R: 2574.7, L0: 15,       ep: J2000, inc: 0.35 },
+  { id: 'iapetus',   parent: 'saturn',  a: 3560840, P: 79.33,    R: 734.5,  L0: 110,       ep: J2000, inc: 15.5 },
+  { id: 'triton',    parent: 'neptune', a: 354759,  P: 5.876854, R: 1353.4, L0: 60,        ep: J2000, inc: 156.9 },   // retrograde
+];
+for (const m of MOONS) {
+  const ax = equatorAxes(m.parent), n = rotAbout(ax.ez, ax.ex, m.inc * DEG);
+  m.u = ax.ex; m.w = vcross(n, ax.ex); m.n = n;                    // orbit-plane axes and normal
+}
+const MOON_BY_ID = Object.fromEntries(MOONS.map(m => [m.id, m]));
+// mean longitude at the moment the page opens [rad]; from then on the page advances it (section 3: spins and moons can be slowed)
+function startMoons(jd0) {
+  for (const m of MOONS) m.lam0 = ((m.L0 + (360 / m.P) * (jd0 - m.ep)) % 360) * DEG;
+  const r = moonGeo(jd0), v = vsub(moonGeo(jd0 + 0.01), moonGeo(jd0 - 0.01)), n = vnorm(vcross(r, v)), u = vnorm(r);
+  const moon = { id: 'moon', parent: 'earth', a: 384400, P: 27.321661, R: 1737.4, u, w: vcross(n, u), n, lam0: 0 };   // sidereal month 27.32 d
+  MOONS.push(moon); MOON_BY_ID.moon = moon;
+}
+
+// Comets on long, stretched orbits. Osculating elements from the JPL Small-Body Database:
+// q [au], e, i, node, argument of perihelion [deg], time of perihelion passage [JD], nucleus radius [km].
+const COMETS = [
+  { id: 'encke',  name: 'Comet Encke',       q: 0.339,  e: 0.84711, i: 11.344, node: 334.01, peri: 187.28, T: 2461446.5, Rn: 2.4 },  // 2P; perihelion 2027 Feb 10; P = 3.30 yr
+  { id: 'halley', name: 'Comet Halley',      q: 0.5860, e: 0.96714, i: 162.26, node: 58.42,  peri: 111.33, T: 2446467.4, Rn: 5.5 },  // 1P; perihelion 1986 Feb 5.9; P = 75.3 yr
+];
+for (const c of COMETS) { c.a = c.q / (1 - c.e); c.n = K_GAUSS / Math.pow(c.a, 1.5); }
+function cometPos(c, jd) { return orbitPos(c.a, c.e, c.i * DEG, c.node * DEG, c.peri * DEG, c.n * (jd - c.T)); }
+// How active a comet is: none beyond about 4 au, growing steeply toward the Sun (water ice sublimates inside ~3 au).
+function cometActivity(rAu) { return sat((4.2 - rAu) / 2.6) ** 1.5 * Math.min(1.6, 1.3 / Math.max(rAu, 0.4)); }
+
+// (1) Ceres, the largest body of the belt. JPL Small-Body Database, epoch JD 2459600.5:
+// a = 2.766 au, e = 0.0785, i = 10.59 deg, node = 80.3 deg, arg. perihelion = 73.6 deg, M = 291.4 deg. Mean radius 469.7 km, rotation 9.07 h.
+const CERES = { a: 2.766, e: 0.0785, i: 10.59, node: 80.3, peri: 73.6, M0: 291.4, ep: 2459600.5, R: 469.7, rotH: 9.074 };
+function ceresPos(jd) { return orbitPos(CERES.a, CERES.e, CERES.i * DEG, CERES.node * DEG, CERES.peri * DEG, CERES.M0 * DEG + K_GAUSS / Math.pow(CERES.a, 1.5) * (jd - CERES.ep)); }
+
+// A sparse main belt: orbits drawn from the real spread (2.1 - 3.3 au, thinned at the Kirkwood gaps 2.50, 2.82, 2.96 au;
+// modest eccentricity and inclination). Each one obeys Kepler's third law, so the inner ones move faster.
+function makeBelt(count, seed) {
+  const rnd = mulberry(seed), out = [];
+  while (out.length < count) {
+    const a = 2.1 + 1.2 * Math.pow(rnd(), 0.8);
+    if (Math.abs(a - 2.50) < 0.035 || Math.abs(a - 2.82) < 0.03 || Math.abs(a - 2.96) < 0.03) continue;
+    const e = Math.min(0.3, 0.02 + 0.13 * Math.sqrt(-2 * Math.log(1 - rnd() * 0.999)) * 0.7);
+    const inc = Math.min(28, 7.5 * Math.sqrt(-2 * Math.log(1 - rnd() * 0.999)) * 0.8) * DEG;
+    out.push({ a, e, inc, node: rnd() * TAU, peri: rnd() * TAU, M0: rnd() * TAU, n: K_GAUSS / Math.pow(a, 1.5), size: 0.4 + 2.2 * Math.pow(rnd(), 3), tint: rnd() });
+  }
+  return out;
+}
+
+/* ---------- 3. THE MODEL: display scale, the clock, spin limits (pure) ---------- */
+// Saturn's rings, radii in km from Saturn's centre (NASA Saturnian Rings Fact Sheet; Cassini ISS / radio science):
+const RING = {
+  C_IN: 74500, C_OUT: 92000,          // C ring
+  B_IN: 92000, B_OUT: 117580,         // B ring: brightest and densest
+  CASS_IN: 117580, CASS_OUT: 122170,  // Cassini Division, about 4,700 km wide: dark, not empty
+  A_IN: 122170, A_OUT: 136775,        // A ring
+  ENCKE: 133589, ENCKE_W: 325,        // Encke Gap (325 km wide)
+  KEELER: 136505, KEELER_W: 42,       // Keeler Gap (42 km wide)
+  F: 140200, F_W: 60,                 // F ring: a narrow strand
+  TEX_IN: 73500, TEX_OUT: 141500,     // span of the radial profile texture
+};
+
+// The display frame. At true scale every planet would be an invisible dot, so the picture is compressed.
+//  - Distances: each orbit keeps its true shape and tilt, scaled as a whole so that its size is the square root of the
+//    real one (Earth's orbit 1,000 units, Neptune's 5,484). Inner planets are no longer crowded against the Sun.
+//  - Comets cross many orbits, so for them every distance from the Sun is mapped r -> sqrt(r) instead: they still pass
+//    inside and outside the right planets' orbits, and their orbits stay long and stretched.
+//  - Sizes: display radius = 0.6 x sqrt(true radius in km). Small bodies grow more than big ones; the order of sizes stays.
+//  - The Sun is drawn far smaller than that rule would give (190 units), so it sits well inside Mercury's orbit.
+const KD = 1000;                                                   // display units for 1 au (and per sqrt(au))
+const SIZE_K = 0.6;
+const SUN_DR = 190;
+const dispR = Rkm => SIZE_K * Math.sqrt(Rkm);
+const orbitScale = aAu => KD / (AU * Math.sqrt(aAu));              // km -> display units for an orbit of semi-major axis aAu
+const radialDisp = P => { const r = vlen(P); return r > 0 ? vmul(P, KD * Math.sqrt(r / AU) / r) : [0, 0, 0]; };
+const ORBIT_A = Object.fromEntries(['mercury', 'venus', 'emb', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'].map(k => [k, JPL_ELEMENTS[k][0][0]]));
+ORBIT_A.earth = ORBIT_A.emb;
+const planetDisp = (name, jd) => name === 'sun' ? [0, 0, 0] : vmul(planetPos(name, jd), orbitScale(ORBIT_A[name]));
+const NEPTUNE_EDGE = KD * Math.sqrt(ORBIT_A.neptune) * (1 + JPL_ELEMENTS.neptune[0][1]);   // aphelion, display units
+// Moons are kept clear of their enlarged planet (and Saturn's outside its rings) in their true order:
+// a distance of x planet radii is drawn as 1 + k ln x radii.
+const MOON_SPREAD = { earth: 0.75, mars: 1.24, jupiter: 1.24, saturn: 1.24, neptune: 1.24 };
+const moonDispDist = m => dispR(PLANETS[m.parent].R) * (1 + MOON_SPREAD[m.parent] * Math.log(m.a / PLANETS[m.parent].R));
+const moonDispR = m => Math.max(3, dispR(m.R));
+// Sunlight is softened with distance as well (truly 1 / r^2), so the outer worlds keep their colour: r^-0.35.
+const irrAt = rAu => Math.pow(Math.max(rAu, 0.05), -0.35);
+
+// Points around an orbit, in display units. E is stepped evenly, which crowds the points where a comet turns at perihelion.
+function orbitRing(o, n, toDisp) {
+  const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const E = i / n * TAU, p = toDisp(orbitPos(o.a, o.e, o.I, o.Om, o.w, E - o.e * Math.sin(E)));
+    out[i * 3] = p[0]; out[i * 3 + 1] = p[1]; out[i * 3 + 2] = p[2];
+  }
+  return out;
+}
+
+// Mars's polar caps from the season: the areocentric solar longitude Ls (0 = northern spring equinox). Each cap is largest
+// in its own late winter and shrinks through spring.
+function marsCaps(jd) {
+  const M = planetPos('mars', jd), sun = vnorm(vmul(M, -1)), p = PLANETS.mars.p;
+  const vel = vnorm(vsub(planetPos('mars', jd + 1), planetPos('mars', jd - 1))), nrm = vnorm(vcross(M, vel)), eq = vnorm(vcross(p, nrm));
+  const Ls = Math.atan2(vdot(sun, vcross(nrm, eq)), vdot(sun, eq));
+  return [Math.sin((71 + 11 * Math.sin(Ls - 50 * DEG)) * DEG), Math.sin((71 + 11 * Math.sin(Ls - 230 * DEG)) * DEG)];
+}
+
+// The clock: simulated seconds per screen second. From real time up to 1 second = 60 days; following a planet, 1 second = 10 minutes.
+const RATE_MIN = 1, RATE_MAX = 60 * 86400, RATE_START = 5 * 86400, RATE_FOCUS = 600;
+const TIME_UNITS = [['day', 86400], ['hour', 3600], ['minute', 60], ['second', 1]];
+function niceRate(r) {                                             // the nearest value that reads well: 5 days, 2.5 hours, 40 minutes
+  if (r < 1.5) return 1;
+  for (const [, s] of TIME_UNITS) if (r >= s * 0.999) { const v = r / s; return (v >= 10 ? Math.round(v) : Math.round(v * 2) / 2) * s; }
+  return 1;
+}
+function rateLabel(r) {
+  if (r < 1.25) return 'Real time';
+  for (let i = 0; i < TIME_UNITS.length; i++) {
+    const [u, s] = TIME_UNITS[i];
+    if (r < s * 0.999) continue;
+    let v = r / s; v = v >= 10 ? Math.round(v) : Math.round(v * 2) / 2;
+    if (v >= 60 && s < 3600) return '1 second = 1 ' + TIME_UNITS[i - 1][0];   // 60 minutes reads as 1 hour
+    return '1 second = ' + v + ' ' + u + (v === 1 ? '' : 's');
+  }
+  return 'Real time';
+}
+const rateToSlider = r => Math.log(r / RATE_MIN) / Math.log(RATE_MAX / RATE_MIN);
+const sliderToRate = x => niceRate(RATE_MIN * Math.pow(RATE_MAX / RATE_MIN, x));
+
+// No spin and no moon's orbit is shown faster than one turn per 8 seconds, at any speed of time, so nothing strobes.
+// Each spinning body keeps its own clock, which runs slower than the true one while the limit holds.
+const SPIN_CAP = TAU / 8;                                          // rad per screen second
+const capFactor = (omega, rate) => { const w = Math.abs(omega) * rate; return w > SPIN_CAP ? SPIN_CAP / w : 1; };
+const SUN_OMEGA = TAU / (25.38 * 86400);                           // the Sun's sidereal rotation, 25.38 days
+
+/* ============================================================================================
+   From here on: the browser. three.js r184 (WebGL 2), custom GLSL, HDR pipeline.
+   ============================================================================================ */
+
+/* ---------- 4. PAGE, QUALITY, SHARED SHADER CODE ---------- */
+const $ = id => document.getElementById(id);
+const QUERY = new URLSearchParams(location.search);
+const T_START = Math.max(0, parseFloat(QUERY.get('t')) || 0);            // hidden test shortcut: ?t=SECONDS (of screen time at the starting speed)
+const FOCUS_START = QUERY.get('focus');                                 // hidden test shortcut: ?focus=saturn (start following a planet)
+const SHOW_FPS = QUERY.get('fps') === '1';                              // hidden test shortcut: ?fps=1
+const Q_FORCED = /^(low|high)$/.test(QUERY.get('q') || '') ? QUERY.get('q') : null;   // hidden test shortcut: ?q=low|high
+
+function calmNote(text) {
+  const n = $('note'); n.textContent = text; n.style.display = 'flex';
+  for (const id of ['view', 'veil', 'corner', 'time', 'labels']) $(id).style.display = 'none';
+}
+
+// Phones and weak GPUs get fewer particles, lower resolution and cheaper effects.
+function pickQuality(gl) {
+  if (Q_FORCED) return Q_FORCED;
+  const ua = navigator.userAgent || '';
+  const phone = /Mobi|Android|iPhone|iPad|iPod/i.test(ua) || (navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) < 820);
+  // Firefox already reports the real renderer in RENDERER (and warns if the old debug extension is requested)
+  const ext = /Firefox\//.test(ua) ? null : gl.getExtension('WEBGL_debug_renderer_info');
+  const name = String((ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '');
+  const weak = /swiftshader|llvmpipe|software|basic render|mali-(4|t)|adreno \(tm\) [2-5]\d\d|powervr|hd graphics (\d{3,4})?\b|uhd graphics 6[0-2]\d|iris\(r\) (graphics|pro)/i.test(name);
+  const strong = /rtx|radeon rx|geforce gtx (1[06]|9|10)[5-9]0|apple m\d|arc\(tm\) a\d|radeon pro/i.test(name);
+  if (phone || weak || (navigator.deviceMemory && navigator.deviceMemory < 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2)) return 'low';
+  return strong ? 'high' : 'mid';
+}
+const QUALITY = {
+  //      max pixel ratio, faint stars, sky map width, atmosphere steps, glow layer divisor, belt asteroids, sphere segments, points per orbit line
+  low:  { dpr: 1.0,  faint: 16000,  skyW: 1024, atm: 8,  glowDiv: 4, belt: 1400, seg: 64,  orbitN: 384 },
+  mid:  { dpr: 1.5,  faint: 60000,  skyW: 2048, atm: 12, glowDiv: 2, belt: 3000, seg: 96,  orbitN: 768 },
+  high: { dpr: 2.0,  faint: 120000, skyW: 4096, atm: 16, glowDiv: 2, belt: 4500, seg: 128, orbitN: 1024 },
+};
+
+let THREE, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, GPUComputationRenderer, Pass, FullScreenQuad;
+
+/* ---- GLSL shared by many materials ----
+   Every ShaderMaterial below includes <common> and the logarithmic-depth chunks exactly as three.js requires:
+   pars in both stages, <logdepthbuf_vertex> right after gl_Position, <logdepthbuf_fragment> in the fragment shader. */
+const VS_HEAD = /* glsl */`
+#include <common>
+#include <logdepthbuf_pars_vertex>
+`;
+const FS_HEAD = /* glsl */`
+#include <common>
+#include <logdepthbuf_pars_fragment>
+`;
+// full-screen triangle (post passes, sky, glow layer)
+const VS_SCREEN = VS_HEAD + /* glsl */`
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+  #include <logdepthbuf_vertex>
+}`;
+// bodies: unit-sphere (or potato) geometry placed by a camera-relative model matrix
+const VS_BODY = VS_HEAD + /* glsl */`
+varying vec3 vObj;   // position in the body's own frame (unit sphere)
+varying vec3 vNrm;   // normal in the body's own frame
+varying vec3 vRel;   // position relative to the camera, world axes, km
+varying vec2 vUv;
+void main() {
+  vObj = position; vNrm = normal; vUv = uv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vRel = wp.xyz;
+  gl_Position = projectionMatrix * viewMatrix * wp;
+  #include <logdepthbuf_vertex>
+}`;
+// tiling value noise from a 64^3 texture (one fetch per octave), smooth interpolation
+const GLSL_NOISE = /* glsl */`
+uniform highp sampler3D uNoise;
+vec4 nz4(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return textureLod(uNoise, (i + f + 0.5) / 64.0, 0.0); }
+float nz(vec3 p) { return nz4(p).r; }
+float fbm(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * nz(p); p = p * 2.03 + vec3(13.1, 7.7, 3.3); a *= 0.5; } return s / 0.96875; }
+float fbm3(vec3 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 3; i++) { s += a * nz(p); p = p * 2.03 + vec3(13.1, 7.7, 3.3); a *= 0.5; } return s / 0.875; }
+vec3 vivid(vec3 c, float k) { float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); return max(mix(vec3(l), c, k), 0.0); }
+`;
+// current exposure, kept on the GPU (see the auto-exposure section)
+const GLSL_EXPO = /* glsl */`
+uniform sampler2D uExpo;
+float exposureNow() { return exp2(texture(uExpo, vec2(0.5)).r); }
+`;
+// crater fields with an analytic slope, so a low Sun picks out every rim. xyz = slope, w = height.
+const GLSL_CRATERS = /* glsl */`
+vec4 craterLayer(vec3 p, float seed, float fill) {
+  vec3 base = floor(p - 0.5); vec4 acc = vec4(0.0);
+  for (int k = 0; k < 8; k++) {
+    vec3 cell = base + vec3(float(k & 1), float((k >> 1) & 1), float((k >> 2) & 1));
+    vec4 h = texelFetch(uNoise, ivec3(mod(cell + seed, 64.0)), 0);
+    if (h.a > fill) continue;
+    vec3 c = cell + 0.5 + (h.rgb - 0.5) * 0.5;
+    float r = 0.10 + 0.30 * h.a * h.a / (fill * fill);
+    vec3 dv = p - c; float d = length(dv), x = d / r;
+    if (x > 1.9) continue;
+    float e = exp(-(x - 1.0) * (x - 1.0) * 14.0);
+    float hh = 0.45 * e * r, dh = -0.45 * 28.0 * (x - 1.0) * e;
+    if (x < 1.0) { hh -= r * (1.0 - x * x); dh += 2.0 * x; }
+    acc += vec4(dh * dv / max(d, 1e-4), hh);
+  }
+  return acc;
+}
+vec4 craters(vec3 p, float seed, float fill) {
+  vec4 a = craterLayer(p, seed, fill);
+  vec4 b = craterLayer(p * 2.7 + 11.0, seed + 17.0, fill);
+  vec4 c = craterLayer(p * 7.1 + 5.0, seed + 31.0, fill);
+  return vec4(a.xyz + b.xyz + c.xyz * 0.9, a.w + b.w / 2.7 + c.w / 7.1);
+}
+`;
+
+// unit sphere, +Z = north pole, equirectangular uv (u = longitude / 360 + 0.5 with longitude 0 on +X; v = 1 at the north pole)
+function sphereGeometry(seg) {
+  const nx = seg, ny = Math.max(8, seg >> 1), pos = [], uv = [], idx = [];
+  for (let j = 0; j <= ny; j++) {
+    const lat = (j / ny - 0.5) * Math.PI, cl = Math.cos(lat), sl = Math.sin(lat);
+    for (let i = 0; i <= nx; i++) {
+      const lon = (i / nx - 0.5) * TAU;
+      pos.push(cl * Math.cos(lon), cl * Math.sin(lon), sl); uv.push(i / nx, j / ny);
+    }
+  }
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1;
+    idx.push(a, b, d, a, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  return g;
+}
+
+// 3D value noise in JavaScript (for shaping the potato-like small bodies once, at load)
+function makeNoise3(seed) {
+  const rnd = mulberry(seed), N = 32, v = new Float32Array(N * N * N);
+  for (let i = 0; i < v.length; i++) v[i] = rnd();
+  const at = (x, y, z) => v[((z & 31) * N + (y & 31)) * N + (x & 31)];
+  const n = (x, y, z) => {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    let fx = x - ix, fy = y - iy, fz = z - iz; fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy); fz = fz * fz * (3 - 2 * fz);
+    const l = (a, b, t) => a + (b - a) * t;
+    return l(l(l(at(ix, iy, iz), at(ix + 1, iy, iz), fx), l(at(ix, iy + 1, iz), at(ix + 1, iy + 1, iz), fx), fy),
+             l(l(at(ix, iy, iz + 1), at(ix + 1, iy, iz + 1), fx), l(at(ix, iy + 1, iz + 1), at(ix + 1, iy + 1, iz + 1), fx), fy), fz);
+  };
+  return (x, y, z, oct = 4) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < oct; o++) { s += a * n(x * f + o * 7.3, y * f + o * 3.1, z * f + o * 5.7); a *= 0.5; f *= 2.03; } return s; };
+}
+// A lumpy small body: an icosphere pushed in and out by noise, with a few big dents. axes = semi-axes ratio.
+function potatoGeometry(detail, seed, axes, lump, dents) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, noise = makeNoise3(seed), rnd = mulberry(seed * 7 + 1);
+  const pits = []; for (let i = 0; i < dents; i++) { const d = vnorm([rnd() - 0.5, rnd() - 0.5, rnd() - 0.5]); pits.push({ d, r: 0.25 + 0.45 * rnd(), k: 0.10 + 0.14 * rnd() }); }
+  const shape = (x, y, z) => {
+    let r = 1 + lump * (noise(x * 1.3 + 9, y * 1.3 + 4, z * 1.3 + 2, 4) - 0.47) * 2;
+    for (const q of pits) { const c = x * q.d[0] + y * q.d[1] + z * q.d[2], a = Math.acos(clamp(c, -1, 1)) / q.r; if (a < 1.4) r -= q.k * (a < 1 ? (1 - a * a) : 0) - q.k * 0.25 * Math.exp(-(a - 1) * (a - 1) * 18); }
+    return r;
+  };
+  const out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), l = Math.hypot(x, y, z), ux = x / l, uy = y / l, uz = z / l, r = shape(ux, uy, uz);
+    out[i * 3] = ux * r * axes[0]; out[i * 3 + 1] = uy * r * axes[1]; out[i * 3 + 2] = uz * r * axes[2];
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(p.count * 2), 2));
+  geo.computeVertexNormals();                                      // icosphere is non-indexed: flat facets, smoothed below
+  // smooth normals: average over coincident vertices
+  const map = new Map(), nrm = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    const k = Math.round(out[i * 3] * 4096) + ',' + Math.round(out[i * 3 + 1] * 4096) + ',' + Math.round(out[i * 3 + 2] * 4096);
+    let e = map.get(k); if (!e) { e = [0, 0, 0, []]; map.set(k, e); }
+    e[0] += nrm.getX(i); e[1] += nrm.getY(i); e[2] += nrm.getZ(i); e[3].push(i);
+  }
+  for (const e of map.values()) { const l = Math.hypot(e[0], e[1], e[2]) || 1; for (const i of e[3]) nrm.setXYZ(i, e[0] / l, e[1] / l, e[2] / l); }
+  g.dispose();
+  return geo;
+}
+
+// place an object by its own axes (columns ax, ay, az, each already scaled) at a camera-relative position
+function placeObject(obj, ax, ay, az, rel) {
+  obj.matrix.set(ax[0], ay[0], az[0], rel[0], ax[1], ay[1], az[1], rel[1], ax[2], ay[2], az[2], rel[2], 0, 0, 0, 1);
+  obj.matrixWorldNeedsUpdate = true;
+}
+function setMat3(m, x, y, z) { m.set(x[0], y[0], z[0], x[1], y[1], z[1], x[2], y[2], z[2]); }
+const v3 = (u, a) => u.value.set(a[0], a[1], a[2]);
+
+/* ---------- 5. THE SKY: real stars, the Milky Way, diffraction spikes ---------- */
+// ICRS equatorial -> galactic rotation (ESA, The Hipparcos and Tycho Catalogues, vol. 1, eq. 1.5.11)
+const EQ_TO_GAL = [-0.0548755604, -0.8734370902, -0.4838350155, 0.4941094279, -0.4448296300, 0.7469822445, -0.8676661490, -0.1980763734, 0.4559837762];
+
+// B-V colour index -> effective temperature (Ballesteros 2012, EPL 97, 34008)
+const bvToKelvin = bv => 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62));
+// black-body temperature -> linear RGB (fit to the CIE 1931 2-degree black-body locus; T. Helland / M. Charity tables)
+function kelvinToRGB(K) {
+  const t = clamp(K, 1500, 40000) / 100; let r, g, b;
+  r = t <= 66 ? 255 : 329.698727446 * Math.pow(t - 60, -0.1332047592);
+  g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+  b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  const lin = c => Math.pow(clamp(c, 0, 255) / 255, 2.2);
+  let c = [lin(r), lin(g), lin(b)];
+  const l = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  c = c.map(x => Math.max(0, l + (x - l) * 1.55));                 // saturated a little
+  const m = Math.max(c[0], c[1], c[2]); return [c[0] / m, c[1] / m, c[2] / m];
+}
+
+function buildSky(ctx) {
+  const { renderer, scene, Q, data, U } = ctx;
+  const screenTri = new THREE.BufferGeometry();
+  screenTri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  screenTri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
+  ctx.screenTri = screenTri;
+
+  /* ---- Milky Way: 5 nested brightness levels painted on the sky sphere, blurred heavily, with dust lanes ---- */
+  const W = Q.skyW, H = W / 2, MW = 1024, MH = 512;
+  const cv = document.createElement('canvas'); cv.width = MW; cv.height = MH;
+  const g2 = cv.getContext('2d'); g2.fillStyle = '#000'; g2.fillRect(0, 0, MW, MH);
+  const feats = data.mw && data.mw.features ? data.mw.features.slice().sort((a, b) => String(a.id).localeCompare(String(b.id))) : [];
+  feats.forEach((ft, li) => {
+    const v = Math.round(255 * (li + 1) / feats.length);
+    g2.fillStyle = `rgb(${v},${v},${v})`; g2.beginPath();
+    for (const poly of ft.geometry.coordinates) for (const ring of poly) {
+      // unwrap right ascension so the outline is continuous across the +-180 degree seam
+      const pts = []; let off = 0, prev = ring[0][0];
+      for (const [lon, lat] of ring) { const d = lon - prev; if (d > 180) off -= 360; else if (d < -180) off += 360; prev = lon; pts.push([lon + off, lat]); }
+      const span = pts[pts.length - 1][0] - pts[0][0];
+      if (Math.abs(span) > 180) { pts.push([pts[pts.length - 1][0], -90], [pts[0][0], -90]); }   // an outline that circles the sky: close it through the pole
+      for (const sh of [-360, 0, 360]) {
+        pts.forEach(([lon, lat], i) => { const x = (lon + sh + 180) / 360 * MW, y = (90 - lat) / 180 * MH; i ? g2.lineTo(x, y) : g2.moveTo(x, y); });
+        g2.closePath();
+      }
+    }
+    g2.fill('evenodd');
+  });
+  const levels = new THREE.CanvasTexture(cv);
+  levels.colorSpace = THREE.NoColorSpace; levels.wrapS = THREE.RepeatWrapping; levels.minFilter = levels.magFilter = THREE.LinearFilter; levels.generateMipmaps = false;
+
+  const rtOpt = { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.ClampToEdgeWrapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter };
+  const rtA = new THREE.WebGLRenderTarget(MW, MH, rtOpt), rtB = new THREE.WebGLRenderTarget(MW, MH, rtOpt);
+  const blurMat = new THREE.ShaderMaterial({
+    uniforms: { tMap: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false,
+    vertexShader: VS_SCREEN,
+    fragmentShader: FS_HEAD + /* glsl */`
+      uniform sampler2D tMap; uniform vec2 uDir; varying vec2 vUv;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float dec = (vUv.y - 0.5) * 3.14159265;
+        vec2 stp = uDir * vec2(1.0 / max(cos(dec), 0.06), 1.0);       // equal steps on the sphere, not on the map
+        vec4 s = vec4(0.0); float wsum = 0.0;
+        for (int i = -8; i <= 8; i++) { float w = exp(-float(i * i) / 22.0); s += texture(tMap, vUv + stp * float(i)) * w; wsum += w; }
+        gl_FragColor = s / wsum;
+      }` });
+  const quad = new FullScreenQuad(blurMat);
+  const blur = (src, dst, dx, dy) => { blurMat.uniforms.tMap.value = src; blurMat.uniforms.uDir.value.set(dx, dy); renderer.setRenderTarget(dst); quad.render(renderer); };
+  const step = 0.9 / 360;                                           // 0.9 degrees per tap
+  blur(levels, rtA, step, 0); blur(rtA.texture, rtB, 0, step * 2); blur(rtB.texture, rtA, step * 0.5, 0); blur(rtA.texture, rtB, 0, step);
+
+  const skyRT = new THREE.WebGLRenderTarget(W, H, rtOpt);
+  const bakeMat = new THREE.ShaderMaterial({
+    uniforms: { tMap: { value: rtB.texture }, uNoise: U.noise, uHas: { value: feats.length ? 1 : 0 } }, depthTest: false, depthWrite: false,
+    vertexShader: VS_SCREEN,
+    fragmentShader: FS_HEAD + GLSL_NOISE + /* glsl */`
+      uniform sampler2D tMap; uniform float uHas; varying vec2 vUv;
+      const mat3 EQ2GAL = mat3(${[0, 1, 2].map(c => [0, 1, 2].map(r => EQ_TO_GAL[r * 3 + c].toFixed(10)).join(',')).join(',')});
+      void main() {
+        #include <logdepthbuf_fragment>
+        float ra = (vUv.x - 0.5) * 6.28318531, dec = (vUv.y - 0.5) * 3.14159265;
+        vec3 d = vec3(cos(dec) * cos(ra), cos(dec) * sin(ra), sin(dec));
+        vec3 g = EQ2GAL * d; float b = asin(clamp(g.z, -1.0, 1.0));
+        float m = texture(tMap, vUv).r;
+        if (uHas < 0.5) m = exp(-b * b / 0.035) * (0.55 + 0.45 * g.x);              // no outline file: a plain band on the galactic plane
+        float n1 = fbm(d * 5.0 + 2.0), n2 = fbm(d * 13.0 + 7.0), n3 = fbm(d * 31.0);
+        float I = pow(m, 1.55) * (0.45 + 1.1 * n1) * (0.75 + 0.5 * n3);
+        // dark dust lanes: filaments stretched along the galactic plane
+        vec3 q = vec3(g.xy * 7.0, g.z * 30.0);
+        float f1 = 1.0 - abs(2.0 * fbm(q + 4.0) - 1.0), f2 = 1.0 - abs(2.0 * fbm3(q * 2.3 + 9.0) - 1.0);
+        float lane = smoothstep(0.62, 0.92, f1 * 0.7 + f2 * 0.3 + 0.25 * exp(-b * b / 0.004));
+        float dust = lane * exp(-b * b / 0.022) * smoothstep(0.15, 0.6, m);
+        float core = smoothstep(-0.3, 0.95, g.x);                                    // toward the galactic centre
+        vec3 col = mix(vec3(0.36, 0.56, 1.0), vec3(1.0, 0.70, 0.38), core);          // deep blue outer disc, golden bulge
+        col = mix(col, vec3(0.22, 0.78, 0.82), 0.30 * n2 * (1.0 - core));            // teal patches
+        col = mix(col, vec3(1.0, 0.86, 0.66), 0.5 * smoothstep(0.55, 1.0, m));       // the brightest clouds run warm white
+        col *= I * (1.0 - 0.88 * dust);
+        col += vec3(0.75, 0.30, 0.12) * dust * I * 0.22;                             // rusty edges on the dust
+        float knots = smoothstep(0.72, 0.88, nz(d * 58.0 + 9.0)) * exp(-b * b / 0.008) * smoothstep(0.2, 0.6, m);
+        col += vec3(1.0, 0.28, 0.55) * knots * 0.38 * (0.4 + n1);                    // pink star-forming knots
+        col += vec3(0.16, 0.20, 0.30) * 0.012 * (0.6 + 0.8 * n1);                    // the faint glow of unresolved stars everywhere
+        gl_FragColor = vec4(max(col, 0.0) * 0.055, 1.0);
+      }` });
+  quad.material = bakeMat; renderer.setRenderTarget(skyRT); quad.render(renderer); renderer.setRenderTarget(null);
+  blurMat.dispose(); bakeMat.dispose(); rtA.dispose(); rtB.dispose(); levels.dispose();
+
+  // ecliptic -> equatorial rotation for looking the map up (the world frame is ecliptic)
+  const c = Math.cos(OBLIQ), s = Math.sin(OBLIQ);
+  const eclToEq = new THREE.Matrix3().set(1, 0, 0, 0, c, -s, 0, s, c);
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: { uSky: { value: skyRT.texture }, uEclToEq: { value: eclToEq }, uCamX: U.camX, uCamY: U.camY, uCamZ: U.camZ, uExpo: U.expo },
+    depthTest: false, depthWrite: false, transparent: true, blending: THREE.NoBlending,
+    vertexShader: VS_SCREEN,
+    fragmentShader: FS_HEAD + GLSL_EXPO + /* glsl */`
+      uniform sampler2D uSky; uniform mat3 uEclToEq; uniform vec3 uCamX, uCamY, uCamZ; varying vec2 vUv;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 d = normalize(uCamZ + (vUv.x * 2.0 - 1.0) * uCamX + (vUv.y * 2.0 - 1.0) * uCamY);
+        vec3 e = uEclToEq * d;
+        vec2 uv = vec2(atan(e.y, e.x) / 6.28318531 + 0.5, asin(clamp(e.z, -1.0, 1.0)) / 3.14159265 + 0.5);
+        gl_FragColor = vec4(textureLod(uSky, uv, 0.0).rgb * pow(exposureNow(), -0.55), 1.0);
+      }` });
+  const sky = new THREE.Mesh(screenTri, skyMat); sky.frustumCulled = false; sky.renderOrder = -100; sky.matrixAutoUpdate = false; scene.add(sky);
+
+  /* ---- stars ---- */
+  const starMat = () => new THREE.ShaderMaterial({
+    uniforms: { uPx: U.px, uExpo: U.expo }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+    vertexShader: VS_HEAD + GLSL_EXPO + /* glsl */`
+      attribute vec3 aCol; attribute float aSize; uniform float uPx; varying vec3 vCol;
+      void main() {
+        vec4 mv = viewMatrix * vec4(position, 0.0); mv.w = 1.0;       // direction only: the stars are at infinity
+        mv.xyz *= 1.0e9;
+        gl_Position = projectionMatrix * mv;
+        #include <logdepthbuf_vertex>
+        gl_PointSize = aSize * uPx;
+        vCol = aCol * pow(exposureNow(), -0.55);
+      }`,
+    fragmentShader: FS_HEAD + /* glsl */`
+      varying vec3 vCol;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q);
+        gl_FragColor = vec4(vCol * exp(-r2 * 3.2) * (1.0 - smoothstep(0.7, 1.0, r2)), 1.0);
+      }` });
+  const mkPoints = (pos, col, size, order) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    const p = new THREE.Points(g, starMat()); p.frustumCulled = false; p.renderOrder = order; p.matrixAutoUpdate = false; scene.add(p); return p;
+  };
+  // the real stars: right ascension / declination (J2000) -> ecliptic frame; colour from B-V; size and brightness from magnitude
+  const feat = data.stars && data.stars.features ? data.stars.features : [], n = feat.length;
+  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n), bright = [];
+  for (let i = 0; i < n; i++) {
+    const f = feat[i], ra = f.geometry.coordinates[0], dec = f.geometry.coordinates[1], mag = +f.properties.mag;
+    let bv = parseFloat(f.properties.bv); if (!isFinite(bv)) bv = 0.6;
+    const d = raDecToEcl(ra, dec), rgb = kelvinToRGB(bvToKelvin(bv));
+    const I = 1.7 * Math.pow(10, -0.4 * mag * 0.78);
+    pos.set(d, i * 3); col.set([rgb[0] * I, rgb[1] * I, rgb[2] * I], i * 3);
+    size[i] = 2.1 + 0.62 * Math.pow(Math.max(0, 3.6 - mag), 0.9);
+    bright.push({ mag, d, rgb });
+  }
+  if (n) mkPoints(pos, col, size, -89);
+  // many fainter procedural stars beneath (magnitude 6 to 10), thicker toward the galactic plane
+  {
+    const rnd = mulberry(20261113), m = Q.faint, fp = new Float32Array(m * 3), fc = new Float32Array(m * 3), fs = new Float32Array(m);
+    const G = EQ_TO_GAL;
+    for (let i = 0; i < m; i++) {
+      let gx, gy, gz;
+      if (rnd() < 0.55) { const z = 2 * rnd() - 1, a = rnd() * TAU, r = Math.sqrt(1 - z * z); gx = r * Math.cos(a); gy = r * Math.sin(a); gz = z; }
+      else { const b = (rnd() < 0.5 ? -1 : 1) * -Math.log(1 - rnd() * 0.98) * 0.16, l = (rnd() + rnd() - 1) * Math.PI * (rnd() < 0.5 ? 1 : 0.45), cb = Math.cos(b); gx = cb * Math.cos(l); gy = cb * Math.sin(l); gz = Math.sin(b); }
+      const eq = [G[0] * gx + G[3] * gy + G[6] * gz, G[1] * gx + G[4] * gy + G[7] * gz, G[2] * gx + G[5] * gy + G[8] * gz];   // galactic -> equatorial (transpose)
+      const d = eqToEcl(eq), mag = 6 + 4 * Math.pow(rnd(), 0.55), rgb = kelvinToRGB(bvToKelvin(-0.1 + 1.5 * Math.pow(rnd(), 1.3)));
+      const I = 1.7 * Math.pow(10, -0.4 * mag * 0.78) * 1.25;
+      fp.set(d, i * 3); fc.set([rgb[0] * I, rgb[1] * I, rgb[2] * I], i * 3); fs[i] = 1.9;
+    }
+    mkPoints(fp, fc, fs, -90);
+  }
+
+  /* ---- soft six-point spikes, as in Webb's images, on only the brightest handful (and on the Sun when it is only a star) ---- */
+  bright.sort((a, b) => a.mag - b.mag);
+  const top = bright.slice(0, 12), NS = top.length + 2;             // + a spare slot + the Sun, once it shrinks to a star
+  const quadG = new THREE.InstancedBufferGeometry();
+  quadG.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  quadG.setIndex([0, 1, 2, 0, 2, 3]);
+  const iDir = new Float32Array(NS * 3), iCol = new Float32Array(NS * 3), iSize = new Float32Array(NS);
+  top.forEach((s, i) => { const I = 0.55 * Math.pow(10, -0.4 * s.mag * 0.6); iDir.set(s.d, i * 3); iCol.set([s.rgb[0] * I, s.rgb[1] * I, s.rgb[2] * I], i * 3); iSize[i] = 30 + 16 * Math.max(0, 1.2 - s.mag); });
+  quadG.setAttribute('iDir', new THREE.InstancedBufferAttribute(iDir, 3)); quadG.setAttribute('iCol', new THREE.InstancedBufferAttribute(iCol, 3)); quadG.setAttribute('iSize', new THREE.InstancedBufferAttribute(iSize, 1));
+  quadG.instanceCount = NS;
+  const spikeMat = new THREE.ShaderMaterial({
+    uniforms: { uRes: U.res, uPx: U.px, uExpo: U.expo }, depthTest: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending,
+    vertexShader: VS_HEAD + GLSL_EXPO + /* glsl */`
+      attribute vec3 iDir, iCol; attribute float iSize; uniform vec2 uRes; uniform float uPx; varying vec2 vQ; varying vec3 vCol;
+      void main() {
+        vec4 mv = viewMatrix * vec4(iDir, 0.0); mv.w = 1.0; mv.xyz *= 1.0e9;
+        gl_Position = projectionMatrix * mv;
+        gl_Position.xy += position.xy * iSize * uPx / uRes * 2.0 * gl_Position.w;
+        #include <logdepthbuf_vertex>
+        vQ = position.xy; vCol = iCol * pow(exposureNow(), -0.55);
+      }`,
+    fragmentShader: FS_HEAD + /* glsl */`
+      varying vec2 vQ; varying vec3 vCol;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float r = length(vQ), s = 0.0;
+        for (int k = 0; k < 3; k++) {
+          float a = 0.5235988 + 1.0471976 * float(k); vec2 d = vec2(cos(a), sin(a));
+          float along = abs(dot(vQ, d)), perp = abs(dot(vQ, vec2(-d.y, d.x)));
+          s += exp(-perp * perp * 1400.0) * exp(-along * 5.0) * (1.0 - smoothstep(0.75, 1.0, along));
+        }
+        gl_FragColor = vec4(vCol * (s + 0.5 * exp(-r * r * 60.0)), 1.0);
+      }` });
+  const spikes = new THREE.Mesh(quadG, spikeMat); spikes.frustumCulled = false; spikes.renderOrder = -88; spikes.matrixAutoUpdate = false; scene.add(spikes);
+  // slots for the two moving sparkles
+  ctx.sparkle = (slot, dir, rgb, sizePx) => {
+    const i = top.length + slot;
+    iDir.set(dir, i * 3); iCol.set(rgb, i * 3); iSize[i] = sizePx;
+    quadG.attributes.iDir.needsUpdate = quadG.attributes.iCol.needsUpdate = quadG.attributes.iSize.needsUpdate = true;
+  };
+  ctx.sparkle(0, [1, 0, 0], [0, 0, 0], 1); ctx.sparkle(1, [1, 0, 0], [0, 0, 0], 1);
+}
+
+/* ---------- 6. THE SUN, PLANETS, MOONS, ASTEROIDS (all procedural except Earth and the Moon) ---------- */
+const premult = { transparent: true, blending: 1 /* NormalBlending */, premultipliedAlpha: true };
+
+/* The Sun: a limb-darkened, granulated disk at its true angular size. Once it is too small to resolve (beyond Mars)
+   it becomes a soft point holding the same total light: by Saturn, one bright star. */
+function sunMaterial(U) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uCamR: U.camR, uCamU: U.camU, uHalf: { value: 1 }, uHalfPx: { value: 1 }, uPxR: { value: 1 }, uL: { value: 40 }, uVis: { value: 1 }, uRot: { value: new THREE.Matrix3() },
+      uOccC: { value: new THREE.Vector3() }, uOccR: { value: 0 }, uOccH: { value: 8 }, uNoise: U.noise, uSimT: { value: 0 } },
+    transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: true,      // the disk hides whatever passes behind it
+    vertexShader: VS_HEAD + /* glsl */`
+      uniform vec3 uCamR, uCamU; uniform float uHalf; varying vec2 vQ; varying vec3 vRel;
+      void main() {
+        vQ = position.xy;
+        vec3 c = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vRel = c + (uCamR * position.x + uCamU * position.y) * uHalf;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vRel, 1.0);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: FS_HEAD + GLSL_NOISE + /* glsl */`
+      uniform float uHalfPx, uPxR, uL, uVis, uOccR, uOccH, uSimT; uniform vec3 uOccC; uniform mat3 uRot; varying vec2 vQ; varying vec3 vRel;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float rho = length(vQ) * uHalfPx;                                // pixels from the centre
+        float x = rho / uPxR;                                            // solar radii
+        float mu = sqrt(max(1.0 - x * x, 0.0));
+        vec3 limb = 1.0 - vec3(0.48, 0.62, 0.80) * (1.0 - mu);           // limb darkening, stronger in blue (Neckel & Labs 1994)
+        float gran = 1.0;
+        if (uPxR > 14.0) {                                               // granulation: convection cells, when the disk is large enough to show them
+          vec3 sp = uRot * vec3(vQ * uHalfPx / uPxR, mu);
+          gran = 0.86 + 0.28 * fbm3(sp * 90.0 + uSimT * 2.0e-4) * (0.7 + 0.6 * nz(sp * 28.0));
+        }
+        vec3 disk = vec3(1.0, 0.97, 0.92) * limb * gran * clamp((1.0 - x) * uPxR + 0.5, 0.0, 1.0);
+        float sig = 1.15, amp = uPxR * uPxR / (2.0 * sig * sig) * 0.82;  // unresolved: same flux in a small soft dot
+        vec3 dotc = vec3(1.0, 0.98, 0.95) * amp * exp(-rho * rho / (2.0 * sig * sig));
+        float resolved = smoothstep(1.3, 2.6, uPxR);
+        if (resolved > 0.99 && x > 1.0 + 1.5 / uPxR) discard;           // outside the disk: write no depth
+        vec3 col = mix(dotc, disk, resolved) * uL * uVis;
+        // rising or setting through a planet's air: redden and dim along the grazing path (Rayleigh, beta = 5.8, 13.5, 33.1 per Mm)
+        if (uOccR > 0.0) {
+          vec3 d = normalize(vRel); float t = dot(uOccC, d), h = length(uOccC - d * t) - uOccR;
+          if (t > 0.0) {
+            float col0 = exp(-max(h, -40.0) / uOccH) * sqrt(6.2831853 * (uOccR + max(h, 0.0)) * uOccH);   // tangent column, km of sea-level air
+            col *= exp(-(vec3(5.8e-3, 13.5e-3, 33.1e-3) + vec3(2.4e-3)) * col0) * smoothstep(-6.0, 2.0, h);
+          }
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }` });
+}
+
+/* Rocky and icy bodies. KIND: 0 plain, 1 Io, 2 Europa, 3 Ganymede, 4 Callisto, 6 Iapetus, 7 Enceladus, 8 asteroid / Phobos,
+   9 Ceres, 10 Triton, 11 comet nucleus, 12 Mercury. */
+function rockMaterial(U, kind, o) {
+  return new THREE.ShaderMaterial({
+    defines: { KIND: kind },
+    uniforms: { uRot: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uIrr: { value: 1 }, uNoise: U.noise,
+      uA: { value: new THREE.Color().setRGB(...o.a) }, uB: { value: new THREE.Color().setRGB(...o.b) }, uP: { value: new THREE.Vector4(o.freq || 3, o.bump || 0.5, o.fill || 0.6, o.seed || 1) },
+      uShine: { value: new THREE.Vector3() }, uShineDir: { value: new THREE.Vector3(1, 0, 0) }, uHard: { value: o.hard || 0.05 }, uFade: { value: 1 } },
+    ...premult, depthTest: true, depthWrite: true,
+    vertexShader: VS_BODY,
+    fragmentShader: FS_HEAD + GLSL_NOISE + GLSL_CRATERS + /* glsl */`
+      varying vec3 vObj, vNrm, vRel;
+      uniform mat3 uRot; uniform vec3 uSun, uA, uB, uShine, uShineDir; uniform float uIrr, uHard, uFade; uniform vec4 uP;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 p = normalize(vObj), n0 = normalize(vNrm), q = p * uP.x + uP.w;
+        float big = fbm(q * 0.6 + 3.0), fine = fbm(q * 3.1 + 1.0);
+        vec3 alb = mix(uA, uB, smoothstep(0.32, 0.68, big)) * (0.82 + 0.36 * fine);
+        float bump = uP.y;
+        #if KIND == 1
+          float v1 = fbm(q * 1.2 + 5.0), v2 = fbm(q * 2.6 + 1.0);
+          alb = mix(vec3(0.96, 0.78, 0.22), vec3(0.99, 0.94, 0.66), smoothstep(0.35, 0.70, v1));          // sulphur yellows, pale SO2 frost
+          alb = mix(alb, vec3(0.90, 0.40, 0.08), smoothstep(0.52, 0.80, v2));                             // orange plains
+          alb = mix(alb, vec3(0.80, 0.14, 0.06), smoothstep(0.76, 0.86, nz(q * 4.0 + 2.0)) * 0.9);        // red plume rings
+          alb = mix(alb, vec3(0.05, 0.04, 0.03), smoothstep(0.84, 0.89, nz(q * 9.0)));                    // black calderas
+          alb *= mix(1.0, 0.66, smoothstep(0.72, 1.0, abs(p.z)));
+        #elif KIND == 2
+          alb = mix(vec3(0.94, 0.92, 0.88), vec3(0.74, 0.52, 0.32), smoothstep(0.45, 0.78, big));
+          float ln = 0.0;
+          for (int k = 0; k < 6; k++) {
+            vec3 ax = normalize(nz4(vec3(float(k) * 7.3 + uP.w, 1.5, 2.5)).rgb - 0.5);
+            float w = fract((dot(p, ax) + 0.22 * (nz(q * 1.4 + float(k)) - 0.5)) * (4.0 + float(k) * 1.7)) - 0.5;
+            ln += smoothstep(0.035, 0.0, abs(w));
+          }
+          alb = mix(alb, vec3(0.58, 0.24, 0.14), clamp(ln, 0.0, 1.0) * 0.8);                              // rusty lineae
+        #elif KIND == 3
+          alb = mix(vec3(0.30, 0.25, 0.22), vec3(0.68, 0.66, 0.63), smoothstep(0.44, 0.56, fbm(q * 1.1 + 8.0)));
+          alb *= 0.85 + 0.3 * fine;
+        #elif KIND == 4
+          alb = vec3(0.25, 0.21, 0.18) * (0.8 + 0.4 * fine) + vec3(0.55, 0.56, 0.6) * smoothstep(0.80, 0.90, nz(q * 11.0));
+        #elif KIND == 6
+          float lead = smoothstep(-0.15, 0.25, -p.y + 0.35 * (big - 0.5)) * (1.0 - smoothstep(0.6, 0.95, abs(p.z)));
+          alb = mix(vec3(0.74, 0.72, 0.66), vec3(0.07, 0.05, 0.04), lead);                                // dark leading face
+        #elif KIND == 7
+          alb = vec3(0.95, 0.98, 1.0) * (0.92 + 0.1 * fine);
+          float st = smoothstep(0.07, 0.0, abs(fract(p.x * 9.0 + 0.3 * nz(q * 2.0)) - 0.5)) * smoothstep(-0.72, -0.92, p.z);
+          alb = mix(alb, vec3(0.35, 0.75, 1.0), st * 0.85);                                               // blue "tiger stripes" at the south pole
+        #elif KIND == 9
+          alb = mix(alb, vec3(1.25), smoothstep(0.935, 0.96, nz(q * 2.3 + 4.0)));                         // bright salt deposits
+        #elif KIND == 10
+          float capT = smoothstep(0.15, -0.25, p.z + 0.25 * (big - 0.5));
+          alb = mix(vec3(0.50, 0.60, 0.68), vec3(0.96, 0.74, 0.70), capT);                                // pink nitrogen-ice cap
+          alb *= 1.0 - 0.45 * capT * smoothstep(0.78, 0.9, nz(q * 8.0));
+        #elif KIND == 12
+          alb += vec3(0.35, 0.33, 0.30) * smoothstep(0.86, 0.95, nz(q * 2.0 + 6.0));                      // bright ray craters
+        #endif
+        vec4 cr = craters(q, uP.w, uP.z);
+        alb *= 1.0 + clamp(cr.w * 1.6, -0.22, 0.30);
+        float lod = smoothstep(0.03, 0.007, length(fwidth(p)));                                         // fine relief only when it is big enough to see
+        vec3 gr = (cr.xyz * bump + (nz4(q * 9.0).rgb - 0.5) * bump * 0.7 + (nz4(q * 27.0).rgb - 0.5) * bump * 0.35) * lod;
+        vec3 n = normalize(n0 - (gr - dot(gr, n0) * n0));
+        vec3 N = normalize(uRot * n), Ng = normalize(uRot * n0), V = normalize(-vRel);
+        float mu0 = max(dot(N, uSun), 0.0), mug = dot(Ng, uSun), mu = max(dot(N, V), 0.0);
+        float refl = mu0 * (0.5 + 1.0 / (mu0 + mu + 0.06)) * 0.75;                                        // lunar-Lambert: airless regolith barely darkens at the limb
+        vec3 col = vivid(alb, 1.3) * (refl * uIrr * smoothstep(-0.5 * uHard, uHard, mug));
+        col += alb * uShine * (0.55 + 0.45 * dot(Ng, uShineDir));                                         // light from its planet
+        float ndv = dot(Ng, V), aa = clamp(ndv / (fwidth(ndv) * 1.3 + 1e-6), 0.0, 1.0);
+        gl_FragColor = vec4(col * aa, aa) * uFade;
+      }` });
+}
+
+/* Mars: rust and butterscotch, dark volcanic plains, seasonal polar caps, dust haze at the limb. */
+function marsMaterial(U) {
+  return new THREE.ShaderMaterial({
+    uniforms: { uRot: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uIrr: { value: 1 }, uNoise: U.noise, uCap: { value: new THREE.Vector2(0.92, 0.96) } },
+    ...premult, depthTest: true, depthWrite: true,
+    vertexShader: VS_BODY,
+    fragmentShader: FS_HEAD + GLSL_NOISE + GLSL_CRATERS + /* glsl */`
+      varying vec3 vObj, vRel; uniform mat3 uRot; uniform vec3 uSun; uniform float uIrr; uniform vec2 uCap;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 p = normalize(vObj), q = p * 2.6 + 4.0;
+        float big = fbm(q * 0.9 + 1.0), mid = fbm(q * 2.4 + 4.0), fine = fbm(q * 7.0 + 2.0), tiny = fbm(q * 19.0);
+        float dark = smoothstep(0.47, 0.64, big * 0.72 + mid * 0.28 + 0.16 * exp(-pow((p.z + 0.25) / 0.45, 2.0)) - 0.04);
+        vec3 bright = mix(vec3(0.80, 0.40, 0.17), vec3(0.93, 0.64, 0.36), smoothstep(0.3, 0.75, mid));    // rust to butterscotch
+        vec3 alb = mix(bright, vec3(0.27, 0.13, 0.09), dark * 0.88) * (0.80 + 0.26 * fine + 0.16 * tiny);
+        float eN = uCap.x + 0.035 * (mid - 0.5) + 0.012 * (tiny - 0.5), eS = uCap.y + 0.035 * (fine - 0.5);
+        float cap = smoothstep(eN - 0.008, eN + 0.010, p.z) + smoothstep(eS - 0.008, eS + 0.010, -p.z);
+        alb = mix(alb, vec3(0.97, 0.96, 0.98), clamp(cap, 0.0, 1.0));                                     // CO2 and water ice
+        vec4 cr = craters(q * 4.2, 3.0, 0.4);
+        vec3 gr = cr.xyz * 0.22 + (nz4(q * 12.0).rgb - 0.5) * 0.25;
+        vec3 n = normalize(p - (gr - dot(gr, p) * p));
+        vec3 N = normalize(uRot * n), Ng = normalize(uRot * p), V = normalize(-vRel);
+        float mu0 = max(dot(N, uSun), 0.0), mug = dot(Ng, uSun), mu = max(dot(Ng, V), 0.0);
+        vec3 col = vivid(alb, 1.28) * mu0 * smoothstep(-0.03, 0.10, mug) * uIrr;
+        // thin dusty air: butterscotch haze toward the limb, and the blue glow of a Martian dusk along the terminator
+        float rim = pow(1.0 - mu, 3.5);
+        col = mix(col, vec3(0.90, 0.60, 0.36) * uIrr * max(mug + 0.12, 0.0) * 0.85, rim * 0.42);
+        col += vec3(0.22, 0.42, 0.85) * uIrr * 0.10 * smoothstep(-0.14, 0.0, mug) * (1.0 - smoothstep(0.0, 0.2, mug));
+        float ndv = dot(Ng, V), aa = clamp(ndv / (fwidth(ndv) * 1.3 + 1e-6), 0.0, 1.0);
+        gl_FragColor = vec4(col * aa, aa);
+      }` });
+}
+
+/* Cloud-covered worlds. KIND: 0 Jupiter, 1 Saturn, 2 Uranus, 3 Neptune, 4 Venus, 5 Titan. */
+function gasMaterial(U, kind, extra) {
+  return new THREE.ShaderMaterial({
+    defines: { KIND: kind },
+    uniforms: Object.assign({ uRot: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uIrr: { value: 1 }, uFlat: { value: 0 },
+      uNoise: U.noise, uSimT: { value: 0 }, uSpot: { value: 0 }, uShine: { value: new THREE.Vector3() }, uFade: { value: 1 } }, extra || {}),
+    ...premult, depthTest: true, depthWrite: true,
+    vertexShader: VS_BODY,
+    fragmentShader: FS_HEAD + GLSL_NOISE + /* glsl */`
+      varying vec3 vObj, vRel; uniform mat3 uRot; uniform vec3 uSun, uShine; uniform float uIrr, uFlat, uSimT, uSpot, uFade;
+      #if KIND == 1
+        uniform sampler2D tRing; uniform vec4 uRingSpan; uniform float uSeason;                           // (inner, outer radius of the profile, equatorial radius, 1 - flattening)
+      #endif
+      vec3 spin(vec3 p, float a) { float c = cos(a), s = sin(a); return vec3(c * p.x - s * p.y, s * p.x + c * p.y, p.z); }
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 p = normalize(vObj);
+        float lat = asin(clamp(p.z, -1.0, 1.0)), deg = lat * 57.29578, limbK = 0.38;
+        vec3 alb, rim = vec3(0.10, 0.16, 0.30);
+        #if KIND == 0
+          // Zonal winds relative to the planet's rotation, in m/s (cloud tracking, Porco et al. 2003): a fast eastward
+          // equatorial jet and alternating jets poleward. Each latitude drifts at its own true speed.
+          float u = 100.0 * exp(-deg * deg / 85.0) + 120.0 * exp(-pow((deg - 23.5) / 3.0, 2.0)) - 45.0 * exp(-pow((deg + 19.0) / 4.0, 2.0)) + 30.0 * sin(deg * 0.33) * exp(-deg * deg / 2600.0);
+          vec3 pr = spin(p, u * uSimT / (7.1492e7 * max(cos(lat), 0.25)));
+          vec3 w = pr * vec3(3.2, 3.2, 10.0);
+          vec4 warp = nz4(w * 0.9 + 3.0);
+          float turb = fbm(w * 1.6 + warp.rgb * 1.5);
+          float y = p.z + 0.032 * (turb - 0.5) + 0.010 * (nz(w * 7.0) - 0.5);
+          float belt = exp(-pow((y - 0.215) / 0.085, 4.0)) + 0.95 * exp(-pow((y + 0.245) / 0.105, 4.0)) + 0.75 * exp(-pow((y - 0.44) / 0.045, 4.0))
+                     + 0.65 * exp(-pow((y + 0.50) / 0.045, 4.0)) + 0.5 * exp(-pow((y - 0.62) / 0.035, 4.0)) + 0.5 * exp(-pow((y + 0.66) / 0.035, 4.0));
+          float fine = fbm(w * 5.0 + warp.gba * 2.2), swirl = fbm(vec3(pr.xy * 9.0, pr.z * 26.0) + warp.rgb * 3.0);
+          belt = clamp(belt * (0.55 + 0.9 * fine) + (swirl - 0.5) * 0.35 * belt, 0.0, 1.0);
+          vec3 zone = mix(vec3(0.97, 0.92, 0.80), vec3(1.0, 0.78, 0.50), smoothstep(0.38, 0.78, swirl) * 0.65);         // creams
+          vec3 bcol = mix(vec3(0.72, 0.38, 0.16), vec3(0.40, 0.19, 0.11), smoothstep(0.3, 0.8, fine));                  // rusts
+          alb = mix(zone, bcol, belt);
+          float fest = smoothstep(0.60, 0.80, fbm(vec3(pr.xy * 14.0, pr.z * 8.0) + warp.rgb)) * exp(-pow((y - 0.10) / 0.075, 2.0));
+          alb = mix(alb, vec3(0.26, 0.42, 0.68), fest * 0.75);                                                          // blue-grey festoons
+          float pol = smoothstep(0.68, 0.90, abs(p.z));
+          alb = mix(alb, mix(vec3(0.13, 0.28, 0.55), vec3(0.50, 0.70, 0.82), smoothstep(0.3, 0.7, fbm(pr * 9.0 + warp.rgb * 2.5))), pol);   // Juno's blue poles
+          // Great Red Spot at 22 deg S: about 16,000 x 11,500 km, turning anticlockwise once in about 6 days
+          float dl = atan(p.y, p.x) - uSpot; dl -= 6.2831853 * floor(dl / 6.2831853 + 0.5);
+          vec2 sxy = vec2(dl * 0.927 / 0.118, (lat + 0.384) / 0.082); float e = length(sxy);
+          if (e < 2.3) {
+            float ang = 2.6 * exp(-e * e * 0.9) + uSimT * 1.21e-5 * smoothstep(1.3, 0.3, e);
+            vec2 r2 = mat2(cos(ang), -sin(ang), sin(ang), cos(ang)) * sxy;
+            float m = smoothstep(1.05, 0.75, e), hollow = smoothstep(2.0, 1.0, e) * (1.0 - m);
+            alb = mix(alb, vec3(0.97, 0.91, 0.80), hollow * 0.7);
+            alb = mix(alb, mix(vec3(0.90, 0.36, 0.17), vec3(0.62, 0.17, 0.10), fbm(vec3(r2 * 2.2, 4.0))), m);
+          }
+          alb = vivid(alb, 1.25); rim = vec3(0.10, 0.20, 0.42);
+        #elif KIND == 1
+          vec3 w = p * vec3(2.0, 2.0, 16.0);
+          float turb = fbm(w * 1.3 + 2.0), y = p.z + 0.012 * (turb - 0.5);
+          float bands = 0.5 + 0.5 * sin(y * 46.0 + 3.0 * sin(y * 11.0)) * (0.5 + 0.5 * sin(y * 19.0 + 1.0));
+          alb = mix(vec3(0.95, 0.74, 0.40), vec3(1.0, 0.90, 0.66), bands * 0.8 + 0.2 * turb);                           // golds
+          alb = mix(alb, vec3(0.98, 0.72, 0.46), 0.55 * exp(-y * y / 0.02));                                           // warmer, pinker equatorial zone
+          alb *= 0.90 + 0.2 * fbm(w * 4.0);
+          // the winter hemisphere runs blue (Cassini saw the north blue in 2004-2009; it is turning blue again now)
+          float north = smoothstep(0.30, 0.78, p.z * uSeason);
+          alb = mix(alb, vec3(0.38, 0.60, 0.92) * (0.8 + 0.3 * bands), north * 0.78);
+          // the north polar hexagon: a six-sided jet stream at 78 deg N, with a dark vortex at the pole
+          float colat = acos(clamp(p.z, -1.0, 1.0)), th = atan(p.y, p.x);
+          float sector = mod(th, 1.0471976) - 0.5235988, rh = 0.243 * 0.8660254 / cos(sector), dh = (colat - rh) / 0.243;
+          float inHex = smoothstep(0.06, -0.04, dh);
+          vec3 hexCol = mix(vec3(0.12, 0.34, 0.52), vec3(0.24, 0.55, 0.66), 0.5 + 0.5 * sin(dh * 26.0 + 2.0 * fbm(p * 14.0)));
+          alb = mix(alb, hexCol, inHex * step(0.0, p.z));
+          alb = mix(alb, vec3(1.0, 0.85, 0.52), smoothstep(0.045, 0.0, abs(dh)) * step(0.0, p.z) * 0.85);              // the golden jet itself
+          alb = mix(alb, vec3(0.05, 0.10, 0.20), smoothstep(0.06, 0.02, colat));
+          alb = vivid(alb, 1.2); rim = vec3(0.16, 0.20, 0.30); limbK = 0.55;
+        #elif KIND == 2
+          alb = mix(vec3(0.52, 0.84, 0.90), vec3(0.74, 0.93, 0.95), smoothstep(0.2, 0.9, abs(p.z))) * (0.96 + 0.08 * sin(p.z * 22.0)); limbK = 0.6;
+        #elif KIND == 3
+          alb = mix(vec3(0.13, 0.30, 0.86), vec3(0.24, 0.48, 0.95), 0.5 + 0.5 * sin(p.z * 15.0 + 2.0 * fbm(p * 3.0)));
+          alb = mix(alb, vec3(0.05, 0.10, 0.42), smoothstep(0.16, 0.08, length(vec2(atan(p.y, p.x) * 0.9, lat + 0.35))));
+          alb += vec3(0.6) * smoothstep(0.70, 0.85, fbm(vec3(p.xy * 6.0, p.z * 30.0))) * 0.5; limbK = 0.6;
+        #elif KIND == 4
+          vec3 pr = spin(p, uSimT * 1.8e-5);                                                                           // cloud tops circle Venus in about 4 days
+          float v = fbm(vec3(pr.xy * 2.0, pr.z * 5.0 - abs(atan(pr.y, pr.x)) * 0.8));
+          alb = mix(vec3(0.98, 0.93, 0.78), vec3(0.86, 0.68, 0.40), smoothstep(0.35, 0.75, v) * 0.6); limbK = 0.3;
+        #else
+          alb = mix(vec3(0.93, 0.58, 0.18), vec3(0.80, 0.42, 0.12), fbm(p * 3.0)); rim = vec3(0.35, 0.30, 0.75); limbK = 0.25;   // orange smog, violet upper haze
+        #endif
+        vec3 nObj = normalize(vec3(p.xy, p.z / (1.0 - uFlat)));
+        vec3 N = normalize(uRot * nObj), V = normalize(-vRel);
+        float mu0 = dot(N, uSun), mu = max(dot(N, V), 0.0);
+        float lam = pow(max(mu0, 0.0), 0.9) * (1.0 - limbK + limbK * pow(mu, 0.7)) * smoothstep(-0.06, 0.16, mu0);
+        vec3 light = mix(vec3(1.0, 0.70, 0.48), vec3(1.0), smoothstep(0.0, 0.4, mu0)) * lam * uIrr;                    // warm, soft terminator
+        #if KIND == 1
+          // Shadows of the rings on the cloud tops: follow the sunbeam back from this point to the ring plane
+          vec3 Ls = transpose(uRot) * uSun, P = vec3(p.xy, p.z * uRingSpan.w) * uRingSpan.z;
+          float tt = -P.z / Ls.z;
+          if (tt > 0.0) {
+            float rr = length(P.xy + Ls.xy * tt), ur = (rr - uRingSpan.x) / (uRingSpan.y - uRingSpan.x);
+            if (ur > 0.0 && ur < 1.0) light *= exp(-texture(tRing, vec2(ur, 0.5)).a / max(abs(Ls.z), 0.02));
+          }
+          // ringshine: the sunlit face of the rings lights the night side of the hemisphere it faces
+          light += vec3(1.0, 0.9, 0.75) * uIrr * 0.035 * smoothstep(0.02, 0.5, p.z * sign(Ls.z)) * (1.0 - smoothstep(-0.2, 0.1, mu0));
+        #endif
+        vec3 col = alb * light + rim * pow(1.0 - mu, 5.0) * max(mu0 + 0.2, 0.0) * uIrr + alb * uShine;
+        float ndv = dot(N, V), aa = clamp(ndv / (fwidth(ndv) * 1.3 + 1e-6), 0.0, 1.0);
+        gl_FragColor = vec4(col * aa, aa) * uFade;
+      }` });
+}
+
+/* Points of light for everything too small or too far to show a disk: far planets, moons, belt asteroids, comet nuclei. */
+function dotsObject(U, max) {
+  const g = new THREE.BufferGeometry();
+  const pos = new Float32Array(max * 3), col = new Float32Array(max * 3), flo = new Float32Array(max * 3), size = new Float32Array(max);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aCol', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aFloor', new THREE.BufferAttribute(flo, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aSize', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uPx: U.px, uExpo: U.expo }, transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false,
+    vertexShader: VS_HEAD + GLSL_EXPO + /* glsl */`
+      attribute vec3 aCol, aFloor; attribute float aSize; uniform float uPx; varying vec3 vCol;
+      void main() {
+        gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        #include <logdepthbuf_vertex>
+        gl_PointSize = aSize * uPx;
+        vCol = max(aCol, aFloor * pow(exposureNow(), -0.55));
+      }`,
+    fragmentShader: FS_HEAD + /* glsl */`
+      varying vec3 vCol;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q);
+        gl_FragColor = vec4(vCol * exp(-r2 * 3.2) * (1.0 - smoothstep(0.7, 1.0, r2)), 1.0);
+      }` });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 5; pts.matrixAutoUpdate = false;
+  let n = 0;
+  return { pts, begin() { n = 0; }, add(rel, c, f, s) {
+      if (n >= max) return; const i = n * 3;
+      pos[i] = rel[0]; pos[i + 1] = rel[1]; pos[i + 2] = rel[2]; col[i] = c[0]; col[i + 1] = c[1]; col[i + 2] = c[2]; flo[i] = f[0]; flo[i + 1] = f[1]; flo[i + 2] = f[2]; size[n++] = s;
+    }, end() { g.setDrawRange(0, n); for (const k of ['position', 'aCol', 'aFloor', 'aSize']) g.attributes[k].needsUpdate = true; } };
+}
+
+function buildBodies(ctx) {
+  const { scene, U, Q, jd0 } = ctx;
+  const sphere = sphereGeometry(Q.seg), sphereLo = sphereGeometry(48);
+  const bodies = ctx.bodies = [], byId = ctx.body = {};
+  // Every body: posAt(jd) = display position, realAt(jd) = true heliocentric position in km (for its sunlight),
+  // frameAt() = its axes, from its own clock tau (seconds, slowed whenever its spin would pass the limit).
+  const add = (b) => {
+    b.mesh = new THREE.Mesh(b.geo || (b.cls === 0 ? sphere : sphereLo), b.mat);
+    b.mesh.frustumCulled = false; b.mesh.matrixAutoUpdate = false; b.mesh.renderOrder = 0; scene.add(b.mesh);
+    b.flat = b.flat || 0; b.rel = [0, 0, 0]; b.pos = [0, 0, 0]; b.tau = 0; if (b.vis === undefined) b.vis = 1;
+    bodies.push(b); byId[b.id] = b; return b;
+  };
+  const planet = (id, mat, alb) => {
+    const P = PLANETS[id], W0 = spinW(id, jd0);
+    const b = add({ id, R: dispR(P.R), flat: P.f, mat, alb, cls: 0, capNote: true, omega: Math.abs(P.W[1]) * DEG / 86400,
+      posAt: jd => planetDisp(id, jd), realAt: jd => planetPos(id, jd) });
+    b.frameAt = () => planetFrameW(id, W0 + P.W[1] * b.tau / 86400);
+    return b;
+  };
+  // moons: tidally locked, so the same face (the body's +X axis) always looks at the planet. Shown only while following their planet.
+  const moon = (id, mat, alb, geo) => {
+    const m = MOON_BY_ID[id], dd = moonDispDist(m);
+    const b = add({ id, R: moonDispR(m), mat, alb, geo, parent: m.parent, cls: 1, capNote: true, vis: 0, omega: TAU / (m.P * 86400) });
+    const dir = () => { const L = m.lam0 + b.omega * b.tau; return vadd(vmul(m.u, Math.cos(L)), vmul(m.w, Math.sin(L))); };
+    b.posAt = jd => vmad(planetDisp(m.parent, jd), dir(), dd);
+    b.realAt = jd => planetPos(m.parent, jd);
+    b.frameAt = () => { const x = vmul(dir(), -1); return { x, y: vcross(m.n, x), z: m.n }; };
+    b.orbitR = dd;
+    return b;
+  };
+  const turning = (b, axis) => () => { const a = b.omega * b.tau, ref = vperp(Math.abs(axis[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], axis), y = vcross(axis, ref);
+    return { x: vadd(vmul(ref, Math.cos(a)), vmul(y, Math.sin(a))), y: vadd(vmul(ref, -Math.sin(a)), vmul(y, Math.cos(a))), z: axis }; };
+  ctx.addBody = add; ctx.addPlanet = planet; ctx.addMoon = moon; ctx.sphere = sphere;
+
+  planet('mercury', rockMaterial(U, 12, { a: [0.30, 0.27, 0.25], b: [0.48, 0.44, 0.40], freq: 4, bump: 0.6, fill: 0.75, seed: 3 }), [0.4, 0.37, 0.34]);
+  const venus = planet('venus', gasMaterial(U, 4), [0.95, 0.88, 0.7]);
+  venus.omega = 1.8e-5;                                            // its cloud tops circle the planet in about 4 days: that is the fastest motion seen
+  // The Great Red Spot's longitude drifts and cannot be predicted years ahead; it is simply placed.
+  planet('jupiter', gasMaterial(U, 0), [0.85, 0.72, 0.55]).mat.uniforms.uSpot.value = 1.2;
+  planet('uranus', gasMaterial(U, 2), [0.6, 0.85, 0.9]);
+  planet('neptune', gasMaterial(U, 3), [0.25, 0.42, 0.95]);
+  const mars = planet('mars', marsMaterial(U), [0.85, 0.48, 0.25]);
+
+  moon('io', rockMaterial(U, 1, { a: [0.9, 0.8, 0.3], b: [0.9, 0.5, 0.1], freq: 3, bump: 0.15, fill: 0.15, seed: 5 }), [0.95, 0.8, 0.35]);
+  moon('europa', rockMaterial(U, 2, { a: [0.9, 0.9, 0.85], b: [0.7, 0.5, 0.3], freq: 3, bump: 0.12, fill: 0.2, seed: 9 }), [0.9, 0.85, 0.75]);
+  moon('ganymede', rockMaterial(U, 3, { a: [0.3, 0.25, 0.22], b: [0.68, 0.66, 0.63], freq: 3.5, bump: 0.4, fill: 0.6, seed: 13 }), [0.6, 0.56, 0.52]);
+  moon('callisto', rockMaterial(U, 4, { a: [0.25, 0.21, 0.18], b: [0.3, 0.26, 0.22], freq: 4, bump: 0.55, fill: 0.85, seed: 17 }), [0.4, 0.36, 0.32]);
+  moon('enceladus', rockMaterial(U, 7, { a: [0.95, 0.98, 1], b: [0.9, 0.95, 1], freq: 3, bump: 0.25, fill: 0.35, seed: 21 }), [1, 1, 1]);
+  moon('rhea', rockMaterial(U, 0, { a: [0.62, 0.62, 0.62], b: [0.8, 0.8, 0.8], freq: 4, bump: 0.55, fill: 0.85, seed: 25 }), [0.8, 0.8, 0.8]);
+  moon('titan', gasMaterial(U, 5), [0.95, 0.62, 0.25]);
+  moon('iapetus', rockMaterial(U, 6, { a: [0.7, 0.7, 0.65], b: [0.75, 0.73, 0.68], freq: 3.5, bump: 0.5, fill: 0.8, seed: 29 }), [0.6, 0.58, 0.52]);
+  moon('triton', rockMaterial(U, 10, { a: [0.8, 0.7, 0.68], b: [0.6, 0.62, 0.66], freq: 3, bump: 0.25, fill: 0.3, seed: 33 }), [0.9, 0.78, 0.75]);
+  // Phobos: 27 x 22 x 18 km, dark and grooved, with the great dent of Stickney crater (Thomas 1989)
+  moon('phobos', rockMaterial(U, 8, { a: [0.20, 0.17, 0.15], b: [0.32, 0.27, 0.23], freq: 3.2, bump: 0.75, fill: 0.9, seed: 37, hard: 0.02 }), [0.3, 0.26, 0.23],
+    potatoGeometry(14, 11, [13.0 / 11.1, 11.4 / 11.1, 9.1 / 11.1], 0.10, 3));
+  // Ceres, the largest body of the belt: round, dark, with a few brilliant salt spots (Dawn); rotates in 9.07 h
+  {
+    const ce = add({ id: 'ceres', R: dispR(CERES.R), mat: rockMaterial(U, 9, { a: [0.22, 0.21, 0.20], b: [0.32, 0.31, 0.29], freq: 4, bump: 0.5, fill: 0.8, seed: 41 }), alb: [0.4, 0.39, 0.37], cls: 1,
+      omega: TAU / (CERES.rotH * 3600), posAt: jd => vmul(ceresPos(jd), orbitScale(CERES.a)), realAt: ceresPos });
+    ce.frameAt = turning(ce, NORTH);
+  }
+  // comet nuclei: small, very dark, slowly turning (about 11 h). Distances from the Sun are drawn as sqrt(r).
+  for (const c of COMETS) {
+    const cb = add({ id: c.id, R: dispR(c.Rn), comet: c, mat: rockMaterial(U, 11, { a: [0.07, 0.06, 0.055], b: [0.13, 0.11, 0.10], freq: 2.5, bump: 0.8, fill: 0.7, seed: 50 + c.Rn, hard: 0.02 }), alb: [0.25, 0.23, 0.21], cls: 2,
+      omega: TAU / (11 * 3600), geo: potatoGeometry(6, 21 + Math.round(c.Rn * 3), [1.3, 0.85, 0.8], 0.2, 3), posAt: jd => radialDisp(cometPos(c, jd)), realAt: jd => cometPos(c, jd) });
+    cb.frameAt = turning(cb, NORTH);
+  }
+
+  // the Sun
+  const sunMat = sunMaterial(U), sunGeo = new THREE.BufferGeometry();
+  sunGeo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); sunGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  const sun = ctx.sun = new THREE.Mesh(sunGeo, sunMat); sun.frustumCulled = false; sun.matrixAutoUpdate = false; sun.renderOrder = -50; scene.add(sun);
+
+  const dots = ctx.dots = dotsObject(U, 64); scene.add(dots.pts);
+
+  // light a moon receives from its planet (so night sides near Jupiter and Saturn are not pitch black)
+  const shineOf = { jupiter: [0.9, 0.78, 0.6], saturn: [0.95, 0.82, 0.55], mars: [0.8, 0.45, 0.25], neptune: [0.3, 0.45, 0.9] };
+
+  // Advance every body's own clock. Returns true when some visible spin or moon is being held to the limit.
+  ctx.advance = (simDt, rate) => {
+    let held = false;
+    for (const b of bodies) {
+      if (b.omega === undefined) continue;
+      const k = capFactor(b.omega, rate); b.tau += simDt * k;
+      if (k < 0.999 && b.capNote && b.vis > 0.02) held = true;
+    }
+    return held;
+  };
+
+  ctx.updateBodies = (jd, cam, pxAngle) => {
+    mars.mat.uniforms.uCap.value.set(...marsCaps(jd));
+    dots.begin();
+    for (const b of bodies) {
+      const P = b.posAt(jd), rel = vsub(P, cam), d = vlen(rel), rp = vlen(P) || 1; b.pos = P; b.rel = rel; b.dist = d;
+      const rAu = vlen(b.realAt(jd)) / AU, irr = irrAt(rAu), toSun = vmul(P, -1 / rp);
+      const rho = b.R / d / pxAngle;                                 // apparent radius in pixels
+      b.rho = rho; b.irr = irr; b.toSun = toSun; b.rAu = rAu;
+      const show = rho > 0.6 && b.vis > 0.004;
+      b.mesh.visible = show;
+      if (show) {
+        const f = b.frameAt(jd), u = b.mat.uniforms;
+        setMat3(u.uRot.value, f.x, f.y, f.z); v3(u.uSun, toSun); u.uIrr.value = irr;
+        if (u.uFlat) u.uFlat.value = b.flat;
+        if (u.uFade) u.uFade.value = b.vis;
+        if (u.uSimT) u.uSimT.value = b.tau;
+        placeObject(b.mesh, vmul(f.x, b.R), vmul(f.y, b.R), vmul(f.z, b.R * (1 - b.flat)), rel);
+        if (b.parent && u.uShine && shineOf[b.parent]) {
+          const pr = vsub(planetDisp(b.parent, jd), P), pd = vlen(pr), toP = vmul(pr, 1 / pd), c = shineOf[b.parent];
+          const k = irr * 0.25 * (dispR(PLANETS[b.parent].R) / pd) ** 2 * (0.5 - 0.5 * vdot(toP, toSun)) * 1.6;
+          u.uShine.value.set(c[0] * k, c[1] * k, c[2] * k); if (u.uShineDir) v3(u.uShineDir, toP);
+        }
+      }
+      // as a point of light when too small to show a disk: its true flux while nearly resolved, never fainter than a faint star
+      const fade = (1 - sstep(0.9, 2.2, rho)) * b.vis;
+      if (fade > 0) {
+        const phase = 0.5 + 0.5 * vdot(vmul(rel, -1 / d), toSun), s = b.cls === 0 ? 2.6 : 2.2;
+        const L = irr * 0.55 * (0.25 + 0.75 * phase), A = L * rho * rho * 3.2 / (s * s) * fade;
+        const fl = (b.cls === 0 ? 1.1 : b.cls === 1 ? 0.4 : 0.09) * (0.5 + 0.5 * phase) * fade;
+        dots.add(rel, [b.alb[0] * A, b.alb[1] * A, b.alb[2] * A], [b.alb[0] * fl, b.alb[1] * fl, b.alb[2] * fl], s);
+      }
+    }
+    dots.end();
+  };
+}
+
+/* The main asteroid belt: thousands of rocks, each on its own Keplerian orbit, solved on the GPU every frame.
+   Kepler's third law makes the inner ones move faster. Drawn as faint specks, each orbit scaled as the planets' are. */
+function buildBelt(ctx) {
+  const { scene, U, Q, jd0 } = ctx, belt = makeBelt(Q.belt, 7), n = belt.length;
+  const e1 = new Float32Array(n * 4), e2 = new Float32Array(n * 4), tint = new Float32Array(n);
+  belt.forEach((b, i) => {
+    e1.set([b.a, b.e, b.inc, b.node], i * 4);
+    e2.set([b.peri, (b.M0 + b.n * (jd0 - J2000)) % TAU, b.n, b.size], i * 4);   // mean anomaly at the moment the page opens
+    tint[i] = b.tint;
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+  g.setAttribute('aEl1', new THREE.BufferAttribute(e1, 4)); g.setAttribute('aEl2', new THREE.BufferAttribute(e2, 4)); g.setAttribute('aTint', new THREE.BufferAttribute(tint, 1));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uPx: U.px, uExpo: U.expo, uK: { value: KD } },
+    transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false,
+    vertexShader: VS_HEAD + GLSL_EXPO + /* glsl */`
+      attribute vec4 aEl1, aEl2; attribute float aTint; uniform float uT, uPx, uK; uniform vec3 uCam; varying vec3 vCol;
+      void main() {
+        float a = aEl1.x, e = aEl1.y, ci = cos(aEl1.z), si = sin(aEl1.z), cO = cos(aEl1.w), sO = sin(aEl1.w), cw = cos(aEl2.x), sw = sin(aEl2.x);
+        float M = mod(aEl2.y + aEl2.z * uT, 6.2831853), E = M + e * sin(M);
+        for (int i = 0; i < 4; i++) E -= (E - e * sin(E) - M) / (1.0 - e * cos(E));            // Kepler's equation (e < 0.3)
+        float xp = a * (cos(E) - e), yp = a * sqrt(1.0 - e * e) * sin(E);
+        vec3 p = vec3((cw * cO - sw * sO * ci) * xp + (-sw * cO - cw * sO * ci) * yp,
+                      (cw * sO + sw * cO * ci) * xp + (-sw * sO + cw * cO * ci) * yp,
+                      (sw * si) * xp + (cw * si) * yp);
+        vec3 rel = p * (uK / sqrt(a)) - uCam;
+        gl_Position = projectionMatrix * viewMatrix * vec4(rel, 1.0);
+        #include <logdepthbuf_vertex>
+        gl_PointSize = (1.2 + 0.3 * aEl2.w) * uPx;
+        float r = length(p), k = (0.036 + 0.026 * aEl2.w) * pow(r / 2.6, -1.2) * smoothstep(4.0, 40.0, length(rel));
+        vCol = mix(vec3(0.78, 0.56, 0.38), vec3(0.70, 0.66, 0.62), aTint) * k / exposureNow();   // dusty browns and greys
+      }`,
+    fragmentShader: FS_HEAD + /* glsl */`
+      varying vec3 vCol;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec2 q = gl_PointCoord * 2.0 - 1.0; float r2 = dot(q, q);
+        gl_FragColor = vec4(vCol * exp(-r2 * 2.6) * (1.0 - smoothstep(0.7, 1.0, r2)), 1.0);
+      }` });
+  const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.matrixAutoUpdate = false; pts.renderOrder = 4; scene.add(pts);
+  ctx.updateBelt = (jd, cam) => { mat.uniforms.uT.value = jd - jd0; v3(mat.uniforms.uCam, cam); };
+}
+
+/* Thin, faint orbit lines in each planet's colour (and fainter still for the two comets), fading out as you zoom in. */
+const ORBIT_COLORS = {
+  mercury: [0.80, 0.72, 0.64], venus: [1.0, 0.80, 0.45], earth: [0.30, 0.62, 1.0], mars: [1.0, 0.40, 0.20],
+  jupiter: [1.0, 0.66, 0.36], saturn: [1.0, 0.84, 0.48], uranus: [0.45, 0.95, 1.0], neptune: [0.36, 0.50, 1.0],
+};
+function buildOrbits(ctx) {
+  const { scene, U, Q, jd0 } = ctx, lines = [];
+  const mk = (pts, rgb, alpha) => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+    const m = new THREE.ShaderMaterial({
+      uniforms: { uCol: { value: new THREE.Vector3(...rgb) }, uA: { value: 0 }, uNear: { value: 60 }, uExpo: U.expo, uBody: { value: new THREE.Vector4(0, 0, 0, 0) } },
+      transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false,
+      vertexShader: VS_HEAD + GLSL_EXPO + /* glsl */`
+        varying vec3 vRel; varying float vG;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0); vRel = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+          #include <logdepthbuf_vertex>
+          vG = 1.0 / exposureNow();
+        }`,
+      fragmentShader: FS_HEAD + /* glsl */`
+        uniform vec3 uCol; uniform float uA, uNear; uniform vec4 uBody; varying vec3 vRel; varying float vG;
+        void main() {
+          #include <logdepthbuf_fragment>
+          float clear = uBody.w > 0.0 ? smoothstep(uBody.w * 1.2, uBody.w * 3.0, length(vRel - uBody.xyz)) : 1.0;   // the line opens around its planet
+          gl_FragColor = vec4(uCol * uA * vG * clear * smoothstep(uNear * 0.3, uNear, length(vRel)), 1.0);
+        }` });
+    const line = new THREE.LineLoop(g, m); line.frustumCulled = false; line.matrixAutoUpdate = false; line.renderOrder = 3; scene.add(line);
+    const L = { line, m, alpha }; lines.push(L); return L;
+  };
+  for (const id of Object.keys(ORBIT_COLORS)) {
+    const o = jplElements(id === 'earth' ? 'emb' : id, jd0), k = orbitScale(ORBIT_A[id]);
+    mk(orbitRing(o, Q.orbitN, p => vmul(p, k)), ORBIT_COLORS[id], 0.20).id = id;
+  }
+  for (const c of COMETS) mk(orbitRing({ a: c.a, e: c.e, I: c.i * DEG, Om: c.node * DEG, w: c.peri * DEG }, Q.orbitN * 2, radialDisp), [0.55, 0.72, 1.0], 0.07);
+  // fade: full from far out, gone once zoomed in close to a planet
+  ctx.updateOrbits = (cam, camDist) => {
+    const f = sstep(450, 3000, camDist), near = Math.max(20, camDist * 0.25);
+    for (const L of lines) {
+      L.m.uniforms.uA.value = L.alpha * f; L.m.uniforms.uNear.value = near; L.line.visible = f > 0.002;
+      if (L.id) { const b = ctx.body[L.id]; L.m.uniforms.uBody.value.set(b.rel[0], b.rel[1], b.rel[2], b.R * (L.id === 'saturn' ? 2.4 : 1)); }
+      placeObject(L.line, [1, 0, 0], [0, 1, 0], [0, 0, 1], vmul(cam, -1));
+    }
+  };
+}
+
+/* ---------- 7. EARTH, ITS AIR, THE MOON ---------- */
+// Rayleigh scattering of air at sea level: 5.8, 13.5, 33.1 per 1000 km at 680, 550, 440 nm; scale height 8 km (Bucholtz 1995).
+const AIR = { beta: [5.8e-3, 13.5e-3, 33.1e-3], H: 8.0, top: 100 };
+
+/* A planet's atmosphere drawn as a glowing shell: single scattering of sunlight, integrated along each line of sight, with
+   the Sun's light reddened on its own slant path in (Chapman grazing-incidence function, after Schueler 2012).
+   This is what paints the blue limb and the orange-pink band at the terminator. */
+function atmosphereMaterial(U, steps, o) {
+  return new THREE.ShaderMaterial({
+    defines: { STEPS: steps },
+    uniforms: { uC: { value: new THREE.Vector3() }, uRot: { value: new THREE.Matrix3() }, uFlat: { value: o.flat || 0 }, uRp: { value: o.Rp }, uRa: { value: o.Ra }, uH: { value: o.H },
+      uBeta: { value: new THREE.Vector3(...o.beta) }, uAbs: { value: new THREE.Vector3(...(o.abs || [0, 0, 0])) }, uMie: { value: new THREE.Vector3(...(o.mie || [0, 0, 0])) },
+      uSun: { value: new THREE.Vector3(1, 0, 0) }, uIrr: { value: 1 }, uGain: { value: o.gain || 1 } },
+    transparent: true, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, side: THREE.FrontSide,
+    vertexShader: VS_BODY,
+    fragmentShader: FS_HEAD + /* glsl */`
+      varying vec3 vRel; uniform vec3 uC, uBeta, uAbs, uMie, uSun; uniform mat3 uRot; uniform float uFlat, uRp, uRa, uH, uIrr, uGain;
+      // optical path through an exponential atmosphere, in scale heights, toward zenith-angle cosine c from radius X (in scale heights)
+      float chapman(float X, float c) {
+        float k = sqrt(1.5707963 * X);
+        if (c >= 0.0) return k / (k * c + 1.0);
+        float x0 = X * sqrt(max(1.0 - c * c, 0.0));
+        return 2.0 * sqrt(1.5707963 * x0) * exp(min(X - x0, 60.0)) - k / (1.0 - k * c);
+      }
+      vec3 squash(vec3 v) { vec3 o = transpose(uRot) * v; o.z /= (1.0 - uFlat); return o; }   // oblate planet -> sphere
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 ro = squash(-uC), rd = normalize(squash(normalize(vRel))), sun = normalize(squash(uSun));
+        float b = dot(ro, rd), c = dot(ro, ro), disc = b * b - c + uRa * uRa;
+        if (disc <= 0.0) discard;
+        float sq = sqrt(disc), t0 = max(-b - sq, 0.0), t1 = -b + sq;
+        float dp = b * b - c + uRp * uRp;
+        if (dp > 0.0 && -b - sqrt(dp) > 0.0) t1 = -b - sqrt(dp);                                // the ground is in the way
+        float dt = (t1 - t0) / float(STEPS), odv = 0.0; vec3 sum = vec3(0.0);
+        for (int i = 0; i < STEPS; i++) {
+          vec3 pos = ro + rd * (t0 + (float(i) + 0.5) * dt); float r = length(pos);
+          float dens = exp(-(r - uRp) / uH), seg = dens * dt;
+          odv += seg * 0.5;
+          float ods = uH * dens * chapman(r / uH, dot(pos, sun) / r);
+          sum += exp(-(uBeta + uAbs) * (odv + ods)) * seg;
+          odv += seg * 0.5;
+        }
+        float mu = dot(rd, sun), g = 0.76;
+        float ray = 0.1875 * (1.0 + mu * mu);                                                   // (3/16 pi)(1 + cos^2) x pi (sunlight)
+        float mie = 0.25 * (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * mu, 1.5);
+        gl_FragColor = vec4(sum * (uBeta * ray + uMie * mie) * uIrr * uGain, 1.0);
+      }` });
+}
+
+function earthMaterial(U, tex) {
+  const has = k => tex[k] ? 1 : 0;
+  return new THREE.ShaderMaterial({
+    uniforms: { tDay: { value: tex.day || null }, tNight: { value: tex.night || null }, tCloud: { value: tex.cloud || null }, tNormal: { value: tex.normal || null }, tSpec: { value: tex.spec || null },
+      uHas: { value: new THREE.Vector4(has('day'), has('night'), has('cloud'), has('normal')) }, uHasSpec: { value: has('spec') },
+      uRot: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uIrr: { value: 1 }, uFlat: { value: 0 }, uNoise: U.noise, uCloudShift: { value: 0 }, uMoon: { value: new THREE.Vector3() } },
+    ...premult, depthTest: true, depthWrite: true,
+    vertexShader: VS_BODY,
+    fragmentShader: FS_HEAD + GLSL_NOISE + /* glsl */`
+      varying vec3 vObj, vRel; varying vec2 vUv;
+      uniform sampler2D tDay, tNight, tCloud, tNormal, tSpec; uniform vec4 uHas; uniform float uHasSpec, uIrr, uFlat, uCloudShift; uniform mat3 uRot; uniform vec3 uSun, uMoon;
+      float cloudAt(vec2 uv, vec3 p) {
+        if (uHas.z > 0.5) { float a = texture(tCloud, uv).a; return smoothstep(0.02, 0.85, a) * (0.75 + 0.25 * a); }
+        vec3 q = p * 3.0 + nz4(p * 2.0 + 5.0).rgb * 1.6;                                        // no cloud map: procedural weather
+        return smoothstep(0.40, 0.72, fbm(q + uCloudShift * 40.0));
+      }
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 p = normalize(vObj);
+        vec3 east = normalize(vec3(-p.y, p.x, 1e-5)), north = cross(p, east);
+        vec3 Ng = normalize(uRot * vec3(p.xy, p.z / (1.0 - uFlat))), V = normalize(-vRel), L = uSun;
+        float ndl = dot(Ng, L), ndv = max(dot(Ng, V), 0.0);
+        vec3 Lo = transpose(uRot) * L;
+        // surface
+        float water = uHasSpec > 0.5 ? texture(tSpec, vUv).r : 1.0;
+        vec3 day = uHas.x > 0.5 ? texture(tDay, vUv).rgb : vec3(0.02, 0.07, 0.20) * (0.8 + 0.5 * fbm(p * 5.0));   // no day map: open ocean only, never invented continents
+        vec3 land = vivid(day, 1.35) * vec3(1.06, 1.0, 0.94);
+        vec3 sea = mix(day, vec3(0.008, 0.045, 0.16), 0.55) * vec3(0.75, 0.95, 1.35);            // deep blue oceans
+        vec3 alb = mix(land, sea, water);
+        vec3 n = p;
+        if (uHas.w > 0.5) { vec3 nm = texture(tNormal, vUv).xyz * 2.0 - 1.0; n = normalize(p + (east * nm.x + north * nm.y) * 1.6 * (1.0 - water)); }
+        vec3 N = normalize(uRot * n);
+        // clouds drift slowly eastward; their shadows fall down-Sun
+        vec2 uvc = vec2(vUv.x + uCloudShift, vUv.y), sdir = vec2(dot(Lo, east), dot(Lo, north));
+        float cl = cloudAt(uvc, p);
+        float clSh = cloudAt(uvc - sdir * vec2(0.0022 / max(length(p.xy), 0.2), 0.0022), p + (east * sdir.x + north * sdir.y) * -0.012);
+        if (uHas.x < 0.5) cl = max(cl, 0.35 + 0.5 * fbm(p * 2.2 + 3.0));                         // fallback surface stays subtle under heavy cloud
+        // sunlight after its own path through the air: white overhead, orange then deep red toward the terminator
+        float c0 = max(ndl, 0.0), airmass = 1.0 / (c0 + 0.025 * exp(-11.0 * c0));
+        vec3 tSun = exp(-(vec3(0.0464, 0.108, 0.265) + 0.012) * airmass * 0.85);
+        float dayF = smoothstep(-0.02, 0.10, ndl);
+        vec3 col = alb * max(dot(N, L), 0.0) * (1.0 - 0.55 * clSh) * dayF;
+        vec3 Hh = normalize(L + V); float nh = max(dot(Ng, Hh), 0.0);
+        float fres = 0.02 + 0.98 * pow(1.0 - max(dot(V, Hh), 0.0), 5.0);
+        col += water * (pow(nh, 260.0) * 14.0 + pow(nh, 28.0) * 0.5) * fres * 8.0 * dayF * (1.0 - cl);   // the Sun's glint on the sea
+        vec3 cloudCol = vec3(1.0) * (max(ndl, 0.0) * 0.92 + 0.10 * smoothstep(-0.10, 0.25, ndl));
+        col = mix(col * tSun, cloudCol * mix(tSun, vec3(1.0), 0.3) * vec3(1.0, 0.98, 0.97), cl);
+        col *= uIrr;
+        // night side: golden city lights, dimmed under cloud; clouds faintly silvered by the Moon
+        float night = 1.0 - smoothstep(-0.16, 0.02, ndl);
+        if (uHas.y > 0.5) { vec3 lt = texture(tNight, vUv).rgb; float l = max(max(lt.r, lt.g) - 0.10, 0.0); col += vec3(1.0, 0.66, 0.26) * pow(l, 1.5) * 1.1 * night * (1.0 - 0.85 * cl); }
+        col += (cl * 0.6 + 0.08) * vec3(0.45, 0.6, 1.0) * length(uMoon) * night * max(dot(Ng, normalize(uMoon + 1e-6)), 0.0);
+        col += (0.25 + 0.75 * cl) * vec3(0.006, 0.010, 0.020) * night;                           // starlight and airglow: the night side is dark, not void
+        col *= exp(-vec3(0.0464, 0.108, 0.265) * 0.45 / max(ndv, 0.15));                         // seen through air: bluer scattered light is added by the shell
+        float aa = clamp(dot(Ng, V) / (fwidth(dot(Ng, V)) * 1.3 + 1e-6), 0.0, 1.0);
+        gl_FragColor = vec4(col * aa, aa);
+      }` });
+}
+
+function moonMaterial(U, tex) {
+  return new THREE.ShaderMaterial({
+    uniforms: { tMoon: { value: tex || null }, uHas: { value: tex ? 1 : 0 }, uRot: { value: new THREE.Matrix3() }, uSun: { value: new THREE.Vector3(1, 0, 0) }, uIrr: { value: 1 }, uNoise: U.noise,
+      uShine: { value: new THREE.Vector3() }, uShineDir: { value: new THREE.Vector3(1, 0, 0) }, uFade: { value: 1 } },
+    ...premult, depthTest: true, depthWrite: true,
+    vertexShader: VS_BODY,
+    fragmentShader: FS_HEAD + GLSL_NOISE + GLSL_CRATERS + /* glsl */`
+      varying vec3 vObj, vRel; varying vec2 vUv; uniform sampler2D tMoon; uniform float uHas, uIrr, uFade; uniform mat3 uRot; uniform vec3 uSun, uShine, uShineDir;
+      float lum(vec2 uv) { return dot(texture(tMoon, uv).rgb, vec3(0.333)); }
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 p = normalize(vObj), east = normalize(vec3(-p.y, p.x, 1e-5)), north = cross(p, east), q = p * 4.0 + 2.0;
+        vec3 alb; vec3 gr = vec3(0.0);
+        if (uHas > 0.5) {
+          vec3 t = texture(tMoon, vUv).rgb; float l = dot(t, vec3(0.333));
+          // colours enhanced: the dark lava plains (maria) lean blue or rust with their titanium and iron, the highlands warm grey
+          vec3 mare = mix(vec3(0.34, 0.42, 0.60), vec3(0.62, 0.42, 0.30), smoothstep(0.35, 0.65, fbm(p * 2.2 + 1.0)));
+          alb = mix(mare * (0.35 + 1.2 * l), vec3(1.0, 0.95, 0.88) * l, smoothstep(0.30, 0.62, l)) * 0.42;
+          vec2 e = vec2(1.5 / 1024.0, 1.5 / 512.0);
+          float gx = lum(vUv + vec2(e.x, 0.0)) - lum(vUv - vec2(e.x, 0.0)), gy = lum(vUv + vec2(0.0, e.y)) - lum(vUv - vec2(0.0, e.y));
+          gr = (east * gx / max(length(p.xy), 0.15) + north * gy) * 2.6;                         // bright rims and dark floors read as relief
+        } else {
+          float m = smoothstep(0.50, 0.62, fbm(q * 0.35 + 5.0));                                 // no map: plain grey highlands and darker plains
+          alb = mix(vec3(0.30, 0.29, 0.28), vec3(0.11, 0.115, 0.13), m) * (0.85 + 0.3 * fbm(q * 2.0));
+        }
+        vec4 cr = craters(q * 2.2, 7.0, 0.55);
+        gr = (gr + cr.xyz * 0.36 + (nz4(q * 21.0).rgb - 0.5) * 0.30) * smoothstep(0.03, 0.007, length(fwidth(p)));   // relief only when big enough to see
+        vec3 n = normalize(p - (gr - dot(gr, p) * p));
+        vec3 N = normalize(uRot * n), Ng = normalize(uRot * p), V = normalize(-vRel);
+        float mu0 = max(dot(N, uSun), 0.0), mug = dot(Ng, uSun), mu = max(dot(N, V), 0.0);
+        float refl = mu0 * (0.5 + 1.0 / (mu0 + mu + 0.06)) * 0.75;
+        vec3 col = alb * 1.45 * refl * uIrr * smoothstep(-0.012, 0.03, mug);
+        col += alb * 1.45 * uShine * max(dot(Ng, uShineDir), 0.0);                                // earthshine on the night side
+        float ndv = dot(Ng, V), aa = clamp(ndv / (fwidth(ndv) * 1.3 + 1e-6), 0.0, 1.0);
+        gl_FragColor = vec4(col * aa, aa) * uFade;
+      }` });
+}
+
+function buildEarth(ctx) {
+  const { scene, U, Q, tex } = ctx, E = PLANETS.earth;
+  const earth = ctx.addPlanet('earth', earthMaterial(U, tex), [0.35, 0.5, 0.9]);
+  // A shell's heights and densities are given in km; the planet is drawn enlarged by s, so every length grows by s and every
+  // coefficient per km shrinks by s. The optical depths, and so the colours, stay exactly as they are at true scale.
+  const shellOpts = (Rkm, topKm, Hkm, o) => {
+    const s = dispR(Rkm) / Rkm, per = v => (v || [0, 0, 0]).map(x => x / s);
+    return { ...o, Rp: Rkm * s, Ra: (Rkm + topKm) * s, H: Hkm * s, beta: per(o.beta), abs: per(o.abs), mie: per(o.mie) };
+  };
+  const mkShell = (o, order) => { const m = new THREE.Mesh(ctx.sphere, atmosphereMaterial(U, Q.atm, o)); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; m.visible = false; scene.add(m); return m; };
+  // Earth's air. An ozone-like absorption of orange light keeps the high twilight band blue (Chappuis band).
+  const air = mkShell(shellOpts(E.R, AIR.top, AIR.H, { flat: E.f, beta: AIR.beta, abs: [0.0019, 0.0052, 0.0003], mie: [0.0030, 0.0030, 0.0030], gain: 3.2 }), 40);
+  // Mars: thin and dusty; scale height 11 km (NASA Mars Fact Sheet), drawn a little taller so the limb haze reads
+  const marsAir = mkShell(shellOpts(PLANETS.mars.R, 150, 16, { flat: PLANETS.mars.f, beta: [0.0030, 0.0022, 0.0017], mie: [0.0030, 0.0021, 0.0013], gain: 1.5 }), 40);
+  const shells = [[earth, air], [ctx.body.mars, marsAir]];
+
+  // the Moon: always the same face to Earth (its +X axis)
+  const moonB = ctx.addMoon('moon', moonMaterial(U, tex.moon), [0.6, 0.6, 0.62], ctx.sphere);
+
+  ctx.updateEarth = (jd) => {
+    // atmospheres
+    for (const [b, shell] of shells) {
+      const on = b.rho > 3; shell.visible = on; if (!on) continue;
+      const u = shell.material.uniforms, bu = b.mat.uniforms, Ra = u.uRa.value, f = b.frameAt(jd);
+      u.uRot.value.copy(bu.uRot.value); v3(u.uC, b.rel); v3(u.uSun, b.toSun); u.uIrr.value = b.irr;
+      placeObject(shell, vmul(f.x, Ra), vmul(f.y, Ra), vmul(f.z, Ra * (1 - b.flat)), b.rel);
+    }
+    const eu = earth.mat.uniforms;
+    eu.uCloudShift.value = earth.tau * 15 / (TAU * E.R * 1000);   // clouds drift east at about 15 m/s, on Earth's own (limited) clock
+    // moonlight on Earth's night side, only while the Moon is shown
+    { const m = vsub(moonB.pos, earth.pos), d = vlen(m), ph = 0.5 - 0.5 * vdot(vmul(m, 1 / d), earth.toSun), k = 0.012 * ph * moonB.vis; eu.uMoon.value.set(m[0] / d * k, m[1] / d * k, m[2] / d * k); }
+    // earthshine on the Moon: Earth is ~40 times brighter in the Moon's sky than the full Moon is in ours
+    { const mu = moonB.mat.uniforms, e = vsub(earth.pos, moonB.pos), d = vlen(e), toE = vmul(e, 1 / d), ph = 0.5 - 0.5 * vdot(toE, moonB.toSun), k = 0.012 * ph;
+      mu.uShine.value.set(0.55 * k, 0.75 * k, 1.0 * k); v3(mu.uShineDir, toE); }
+  };
+}
+
+/* ---------- 8. SATURN AND ITS RINGS ---------- */
+// Radial profile of the rings: optical depth (alpha) and colour, from the measured structure:
+// C ring 0.05-0.15, B ring 1-5 (densest, brightest), Cassini Division ~0.1 (dark, not empty), A ring ~0.5, F ring ~0.1
+// (Cassini UVIS / radio occultations, Colwell et al. 2009). Gaps: Colombo 77,870; Maxwell 87,491; Huygens 117,680;
+// Encke 133,589 (325 km); Keeler 136,505 (42 km).
+function ringProfileTexture(N) {
+  const rnd = mulberry(1610), g = new Float32Array(4096); for (let i = 0; i < 4096; i++) g[i] = rnd();
+  const n1 = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return g[i & 4095] * (1 - u) + g[(i + 1) & 4095] * u; };
+  const fb = x => (0.5 * n1(x) + 0.25 * n1(x * 2.07 + 11) + 0.125 * n1(x * 4.13 + 23) + 0.0625 * n1(x * 8.3 + 37)) / 0.9375;
+  const gap = (r, c, w) => sstep(w / 2 - 6, w / 2 + 6, Math.abs(r - c));
+  const F = new Float32Array(N * 4), R = RING, h = THREE.DataUtils.toHalfFloat;
+  for (let i = 0; i < N; i++) {
+    const r = R.TEX_IN + (i + 0.5) / N * (R.TEX_OUT - R.TEX_IN); let tau = 0, c = [0.6, 0.6, 0.6];
+    if (r >= R.C_IN && r < R.C_OUT) {
+      tau = (0.05 + 0.07 * fb(r / 900) + 0.22 * sstep(0.70, 0.78, n1(r / 430)) * sstep(83000, 85500, r)) * sstep(R.C_IN, R.C_IN + 600, r);
+      tau *= gap(r, 77870, 180) * gap(r, 87491, 270);
+      c = [0.52 + 0.1 * n1(r / 2000), 0.56, 0.60];                                           // grey-teal
+    } else if (r >= R.B_IN && r < R.B_OUT) {
+      const mid = sstep(98500, 100500, r) * (1 - sstep(109500, 111000, r));
+      tau = (0.75 + 1.3 * fb(r / 260)) * (1 - mid) + (2.2 + 3.0 * fb(r / 170)) * mid;
+      tau *= 0.35 + 0.65 * sstep(R.B_IN, R.B_IN + 900, r);
+      c = [1.0, 0.84 + 0.05 * n1(r / 1500), 0.60 + 0.08 * n1(r / 900)];                      // golden cream
+    } else if (r >= R.CASS_IN && r < R.CASS_OUT) {
+      tau = (0.04 + 0.11 * fb(r / 300)) * gap(r, 117900, 420) + 0.5 * sstep(121200, R.CASS_OUT, r);
+      c = [0.54, 0.58, 0.70];                                                                // slate blue
+    } else if (r >= R.A_IN && r <= R.A_OUT) {
+      tau = 0.46 + 0.22 * fb(r / 420) + 0.35 * (1 - sstep(R.A_IN, 126500, r));
+      if (r > 131000) tau *= 1 + 0.22 * Math.sin(r / 17) * sstep(131000, 135000, r);         // density waves crowd the outer A ring
+      tau *= gap(r, R.ENCKE, R.ENCKE_W) * gap(r, R.KEELER, R.KEELER_W) * (1 - sstep(R.A_OUT - 8, R.A_OUT, r));
+      tau += 0.03 * Math.exp(-(((r - R.ENCKE) / 20) ** 2));                                   // the faint ringlet inside the Encke Gap
+      c = [0.97, 0.85 + 0.04 * n1(r / 1300), 0.74];                                          // warm tan-pink
+    } else if (r > R.A_OUT) {
+      tau = 0.11 * Math.exp(-(((r - R.F) / R.F_W) ** 2)) + 0.012 * Math.exp(-(((r - R.F) / 420) ** 2)) + 0.0015;
+      c = [0.90, 0.93, 1.0];
+    }
+    F[i * 4] = c[0]; F[i * 4 + 1] = c[1]; F[i * 4 + 2] = c[2]; F[i * 4 + 3] = tau;
+  }
+  // mip levels built here (box filter), so fine gaps do not shimmer when the rings are seen at a grazing angle
+  const levels = []; let cur = F, w = N;
+  for (;;) {
+    const d = new Uint16Array(w * 4); for (let i = 0; i < d.length; i++) d[i] = h(cur[i]);
+    levels.push({ data: d, width: w, height: 1 });
+    if (w === 1) break;
+    const nw = w >> 1, nx = new Float32Array(nw * 4);
+    for (let i = 0; i < nw; i++) for (let k = 0; k < 4; k++) nx[i * 4 + k] = 0.5 * (cur[i * 8 + k] + cur[i * 8 + 4 + k]);
+    cur = nx; w = nw;
+  }
+  const t = new THREE.DataTexture(levels[0].data, N, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+  t.mipmaps = levels; t.generateMipmaps = false; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true;
+  return t;
+}
+
+function buildSaturn(ctx) {
+  const { scene, U, renderer, jd0 } = ctx, P = PLANETS.saturn, R = RING, s = dispR(P.R) / P.R;
+  const ringTex = ringProfileTexture(Math.min(8192, renderer.capabilities.maxTextureSize));
+  const span = new THREE.Vector4(R.TEX_IN, R.TEX_OUT, P.R, 1 - P.f);                 // km: ring shadows on the cloud tops (planet frame)
+  const spanD = new THREE.Vector4(R.TEX_IN * s, R.TEX_OUT * s, P.R * s, 1 - P.f);    // display units: the ring sheet
+  // The winter hemisphere runs blue. It changes over smoothly in the two years either side of an equinox.
+  const seasonAt = jd => -clamp(vdot(vnorm(vmul(planetPos('saturn', jd), -1)), P.p) / Math.sin(6 * DEG), -1, 1);
+  const saturn = ctx.addPlanet('saturn', gasMaterial(U, 1, { tRing: { value: ringTex }, uRingSpan: { value: span }, uSeason: { value: seasonAt(jd0) } }), [0.95, 0.82, 0.55]);
+  const ax = equatorAxes('saturn');
+
+  /* The ring sheet. Drawn analytically for every pixel: the view ray meets the ring plane, the radius there picks the
+     optical depth, and the brightness follows single scattering by ice particles (Chandrasekhar's formulae: reflection
+     on the sunlit face, diffuse transmission on the unlit face, so thin rings glow when backlit and dense ones go dark).
+     Faint clumps in the ice are carried round at each radius's own Keplerian speed: inner rings overtake outer ones. */
+  const ringMat = new THREE.ShaderMaterial({
+    uniforms: { tRing: { value: ringTex }, uSpan: { value: spanD }, uCamX: U.camX, uCamY: U.camY, uCamZ: U.camZ, uFwd: U.camF, uNoise: U.noise,
+      uRot: { value: new THREE.Matrix3() }, uSunR: { value: new THREE.Vector3(1, 0, 0) }, uIrr: { value: 0.3 }, uCamR: { value: 1e3 }, uCamH: { value: 1e2 }, uU0: { value: 9 },
+      uDir2: { value: new THREE.Vector2(1, 0) }, uSoft: { value: 2 }, uShine: { value: new THREE.Vector3() },
+      uRingT: { value: 0 }, uKm: { value: 1 / s }, uGM: { value: GM_SATURN } },
+    transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    depthTest: true, depthWrite: false,
+    vertexShader: VS_SCREEN,
+    fragmentShader: FS_HEAD + GLSL_NOISE + /* glsl */`
+      varying vec2 vUv; uniform sampler2D tRing; uniform vec4 uSpan; uniform vec3 uCamX, uCamY, uCamZ, uFwd, uSunR, uShine; uniform mat3 uRot;
+      uniform float uIrr, uCamR, uCamH, uU0, uSoft, uRingT, uKm, uGM; uniform vec2 uDir2;
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 rdW = normalize(uCamZ + (vUv.x * 2.0 - 1.0) * uCamX + (vUv.y * 2.0 - 1.0) * uCamY);
+        vec3 rd = transpose(uRot) * rdW;                                   // ring frame: z = Saturn's north pole
+        if (abs(rd.z) < 1e-9) discard;
+        float t = -uCamH / rd.z;
+        if (t <= 0.0) discard;
+        // radius of the hit point, measured from the camera's own radius so nothing is lost to rounding
+        vec2 off = rd.xy * t, tng = vec2(-uDir2.y, uDir2.x);
+        float xl = dot(off, uDir2), yl = dot(off, tng);
+        float rr = sqrt((uCamR + xl) * (uCamR + xl) + yl * yl);
+        float dr = (2.0 * uCamR * xl + xl * xl + yl * yl) / (rr + uCamR);
+        float u = uU0 + dr / (uSpan.y - uSpan.x);
+        if (u <= 0.0 || u >= 1.0) discard;
+        vec4 prof = texture(tRing, vec2(u, 0.5));
+        vec2 Qxy = (uCamR + xl) * uDir2 + yl * tng;
+        float rkm = rr * uKm, ph = atan(Qxy.y, Qxy.x) - sqrt(uGM / (rkm * rkm * rkm)) * uRingT;
+        float tau = prof.a * (0.84 + 0.32 * nz(vec3(cos(ph) * 2.5, sin(ph) * 2.5, rkm / 1800.0)));
+        float mu0 = max(abs(uSunR.z), 1e-3), mu = max(abs(rd.z), 1e-4);
+        float cosA = dot(-rd, uSunR), al = acos(clamp(cosA, -1.0, 1.0));
+        float pBack = 0.8488264 * (sin(al) + (3.14159265 - al) * cosA);    // Lambert-sphere particles: bright at full phase
+        float gH = 0.80, pFwd = (1.0 - gH * gH) / pow(1.0 + gH * gH + 2.0 * gH * cosA, 1.5);   // fine dust throws light forward
+        float dusty = 0.035 + 0.30 * exp(-tau * 6.0);
+        float phs = mix(pBack, pFwd, dusty), I;
+        if (uCamH * uSunR.z > 0.0) I = 0.25 * phs * mu0 / (mu0 + mu) * (1.0 - exp(-tau * (1.0 / mu0 + 1.0 / mu)));
+        else { float a = exp(-tau / mu0), b = exp(-tau / mu), den = mu0 - mu; I = 0.25 * phs * mu0 * (abs(den) < 2e-3 ? tau / (mu0 * mu0) * a : (a - b) / den); }
+        // Saturn's shadow across the rings (planet squashed to a sphere along its axis)
+        vec3 Qs = vec3(Qxy, 0.0), ds = normalize(vec3(uSunR.xy, uSunR.z / uSpan.w));
+        float tc = dot(Qs, ds), sh = 1.0;
+        if (tc < 0.0) sh = smoothstep(uSpan.z, uSpan.z + uSoft, length(Qs - ds * tc));
+        float alpha = 1.0 - exp(-tau / mu);
+        vec3 col = prof.rgb * (I * sh * uIrr * 1.9);
+        col += prof.rgb * alpha * uIrr * mix(0.35, 1.0, sh) * (uCamH * uSunR.z > 0.0 ? 0.30 : 0.18);   // colours enhanced: a soft fill, so the rings read even edge-on to the Sun
+        // light from Saturn itself on the side of the rings that faces its day side
+        float rn = uSpan.z / max(rr, uSpan.z);
+        col += prof.rgb * uShine * alpha * rn * rn * (0.5 + 0.5 * dot(normalize(Qxy), normalize(uSunR.xy + 1e-6)));
+        gl_FragColor = vec4(col, alpha);
+        #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+          gl_FragDepth = log2(1.0 + max(t * dot(rdW, uFwd), 0.0)) * logDepthBufFC * 0.5;      // true depth of the ring plane at this pixel
+        #endif
+      }` });
+  const rings = new THREE.Mesh(ctx.screenTri, ringMat); rings.frustumCulled = false; rings.matrixAutoUpdate = false; rings.renderOrder = 30; rings.visible = false; scene.add(rings);
+
+  // the rings' own clock, limited by the fastest of them: the inner edge of the C ring goes round in 5.8 hours
+  const RING_OMEGA = Math.sqrt(GM_SATURN / R.C_IN ** 3);
+  let ringTau = 0;
+  ctx.updateSaturn = (jd, cam, simDt, rate) => {
+    ringTau += simDt * capFactor(RING_OMEGA, rate);
+    saturn.mat.uniforms.uSeason.value = seasonAt(jd);
+    const relS = vsub(cam, saturn.pos), toSun = saturn.toSun, u = ringMat.uniforms;
+    const on = saturn.rho * 2.4 > 1.0; rings.visible = on;
+    if (!on) return;
+    const h = vdot(relS, ax.ez), cx = vdot(relS, ax.ex), cy = vdot(relS, ax.ey), cr = Math.hypot(cx, cy);
+    setMat3(u.uRot.value, ax.ex, ax.ey, ax.ez);
+    u.uSunR.value.set(vdot(toSun, ax.ex), vdot(toSun, ax.ey), vdot(toSun, ax.ez)); u.uIrr.value = saturn.irr;
+    u.uCamR.value = cr; u.uCamH.value = h; u.uU0.value = (cr - spanD.x) / (spanD.y - spanD.x);
+    u.uDir2.value.set(cr > 1e-9 ? cx / cr : 1, cr > 1e-9 ? cy / cr : 0); u.uSoft.value = 1500 * s;
+    const sk = saturn.irr * 0.045; u.uShine.value.set(sk, sk * 0.86, sk * 0.6);
+    u.uRingT.value = ringTau;
+  };
+}
+
+/* ---------- 9. SOFT LIGHT: zodiacal light, corona, comet tails (drawn at reduced resolution, then upscaled) ---------- */
+function buildGlow(ctx) {
+  const { U, Q } = ctx;
+  const vec3s = n => Array.from({ length: n }, () => new THREE.Vector3());
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uCamX: U.camX, uCamY: U.camY, uCamZ: U.camZ, uExpo: U.expo, uNoise: U.noise,
+      uSunDir: { value: new THREE.Vector3(1, 0, 0) }, uSunAng: { value: 0.0046 }, uSunL: { value: 1 }, uZodi: { value: 1 }, uSunTint: { value: new THREE.Vector3(1, 1, 1) },
+      uOcc: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 1e9, 0)) },
+      uComPos: { value: vec3s(3) }, uComAnti: { value: vec3s(3) }, uComLag: { value: vec3s(3) }, uComNrm: { value: vec3s(3) }, uComPar: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) } },
+    depthTest: false, depthWrite: false,
+    vertexShader: VS_SCREEN,
+    fragmentShader: FS_HEAD + GLSL_NOISE + GLSL_EXPO + /* glsl */`
+      varying vec2 vUv; uniform vec3 uCamX, uCamY, uCamZ, uSunDir, uSunTint; uniform float uSunAng, uSunL, uZodi;
+      uniform vec4 uOcc[4]; uniform vec3 uComPos[3], uComAnti[3], uComLag[3], uComNrm[3]; uniform vec4 uComPar[3];
+      void main() {
+        #include <logdepthbuf_fragment>
+        vec3 rd = normalize(uCamZ + (vUv.x * 2.0 - 1.0) * uCamX + (vUv.y * 2.0 - 1.0) * uCamY);
+        float gain = pow(exposureNow(), -0.55);
+        float open = 1.0;                                                // hidden behind a planet or moon?
+        for (int i = 0; i < 4; i++) {
+          vec3 oc = uOcc[i].xyz; float tca = dot(oc, rd), r = uOcc[i].w;
+          if (tca > 0.0 && r > 0.0) open *= smoothstep(r * r * 0.97, r * r * 1.03, dot(oc, oc) - tca * tca);
+        }
+        vec3 col = vec3(0.0);
+        // zodiacal light: sunlight on interplanetary dust, brightest near the Sun and along the plane of the planets
+        float ce = dot(rd, uSunDir), el = acos(clamp(ce, -1.0, 1.0)), be = abs(asin(clamp(rd.z, -1.0, 1.0)));
+        float zl = pow(0.30 / (el + 0.10), 2.3) * exp(-be / (0.16 + 0.22 * el)) + 0.060 * exp(-be * be / 0.035) + 0.05 * exp(-(3.14159 - el) * (3.14159 - el) / 0.02 - be * be / 0.02);
+        col += vec3(1.0, 0.86, 0.66) * min(zl, 6.0) * 0.030 * uZodi * gain;
+        // corona: a faint pearly halo with streamers, a few solar radii wide
+        float x = el / uSunAng;
+        if (x < 40.0) {
+          vec3 e1 = normalize(cross(vec3(0.0, 0.0, 1.0), uSunDir)), e2 = cross(uSunDir, e1);
+          float pa = atan(dot(rd, e2), dot(rd, e1));
+          float stream = 0.55 + 0.45 * pow(abs(cos(pa)), 3.0) + 0.25 * sin(pa * 7.0 + 1.3) * sin(pa * 3.0);
+          col += vec3(1.0, 0.95, 0.88) * uSunTint * uSunL * 0.012 * stream * pow(max(x, 1.0), -2.6) * smoothstep(0.9, 1.15, x) * smoothstep(0.6, 2.5, uSunAng * 700.0);
+        }
+        col *= open;
+        // comets
+        for (int i = 0; i < 3; i++) {
+          vec4 par = uComPar[i]; if (par.x < 0.002) continue;             // activity, ion-tail length, dust-tail length, coma radius (km)
+          vec3 C = uComPos[i], an = uComAnti[i];
+          float tc = dot(C, rd); if (tc < -par.y) continue;
+          vec3 pc = C - rd * max(tc, 0.0); float d2 = dot(pc, pc), rc = par.w;
+          vec3 cm = vec3(0.45, 1.0, 0.78) * exp(-d2 / (rc * rc)) * 0.55 + vec3(1.0, 0.98, 0.9) * exp(-d2 / (rc * rc * 0.03)) * 1.2;   // green-white coma
+          // ion tail: gas swept straight away from the Sun by the solar wind. Closest approach of the view ray to the tail's axis.
+          float b = dot(rd, an), den = max(1.0 - b * b, 1e-4);
+          float s = (dot(C, rd) * b - dot(C, an)) / den, tr = (dot(C, rd) - dot(C, an) * b) / den;      // along the axis, along the ray
+          vec3 ion = vec3(0.0);
+          if (s > 0.0 && tr > 0.0) {
+            vec3 dv = C + an * s - rd * tr; float w = rc * 0.16 + s * 0.030, sl = s / par.y;
+            float rays = 0.55 + 0.9 * nz(vec3(dot(dv, uComNrm[i]) / w * 1.6 + 5.0, sl * 2.5, 2.0));
+            ion = vec3(0.16, 0.50, 1.0) * exp(-dot(dv, dv) / (w * w)) * exp(-sl * 2.6) * rays * 1.1 / sqrt(den + 0.03);
+          }
+          // dust tail: a broad sheet in the orbit plane, lagging behind the comet's motion so that it curves away from the gas tail
+          vec3 nn = uComNrm[i]; float dn = dot(rd, nn), th = dot(C, nn) / (abs(dn) < 1e-4 ? 1e-4 : dn);
+          vec3 dust = vec3(0.0);
+          if (th > 0.0) {
+            vec3 hp = rd * th - C; float sa = dot(hp, an), q = dot(hp, uComLag[i]);
+            if (sa > 0.0) {
+              float sl = sa / par.z, qc = 0.55 * sa * sl, wd = rc * 0.5 + sa * 0.20;
+              dust = vec3(1.0, 0.74, 0.36) * exp(-(q - qc) * (q - qc) / (wd * wd)) * exp(-sl * 2.2) * (0.75 + 0.5 * nz(vec3(sl * 5.0, q / wd, 9.0))) * min(0.45 / max(abs(dn), 0.08), 3.5);
+            }
+          }
+          col += (cm + ion + dust) * par.x * gain;
+        }
+        gl_FragColor = vec4(col, 1.0);
+      }` });
+  const quad = new FullScreenQuad(mat);
+  const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  ctx.glowRT = rt;
+  ctx.sizeGlow = (w, h) => rt.setSize(Math.max(2, Math.round(w / Q.glowDiv)), Math.max(2, Math.round(h / Q.glowDiv)));
+  ctx.renderGlow = () => { ctx.renderer.setRenderTarget(rt); quad.render(ctx.renderer); ctx.renderer.setRenderTarget(null); };
+  ctx.updateGlow = (jd, cam) => {
+    const u = mat.uniforms; v3(u.uSunTint, [1, 1, 1]);
+    const ds = vlen(cam), toSun = vmul(cam, -1 / ds);
+    v3(u.uSunDir, toSun); u.uSunAng.value = Math.asin(Math.min(1, SUN_DR / ds)); u.uZodi.value = 0.6 * Math.min(1, 1800 / ds);
+    u.uSunL.value = ctx.sun.material.uniforms.uL.value * ctx.sun.material.uniforms.uVis.value;
+    // the four largest discs on screen hide the soft light behind them
+    const occ = ctx.bodies.filter(b => b.rho > 2 && b.vis > 0.5 && b.cls < 2).sort((a, b) => b.rho - a.rho);
+    for (let k = 0; k < 4; k++) { const b = occ[k]; if (b) u.uOcc.value[k].set(b.rel[0], b.rel[1], b.rel[2], b.R * (1 - b.flat * 0.5)); else u.uOcc.value[k].set(0, 0, 1e9, 0); }
+    // Comet tails grow only near the Sun. The gas tail points exactly away from the Sun; the dust tail lags toward where the
+    // comet came from. The display map keeps every direction from the Sun, so these are the true directions.
+    COMETS.forEach((c, i) => {
+      const P = cometPos(c, jd), r = vlen(P), act = cometActivity(r / AU), anti = vmul(P, 1 / r);
+      const vel = vnorm(vsub(cometPos(c, jd + 0.02), cometPos(c, jd - 0.02))), nrm = vnorm(vcross(P, vel)), lag = vnorm(vcross(anti, nrm));
+      v3({ value: u.uComPos.value[i] }, ctx.body[c.id].rel); v3({ value: u.uComAnti.value[i] }, anti); v3({ value: u.uComNrm.value[i] }, nrm);
+      v3({ value: u.uComLag.value[i] }, vdot(lag, vel) > 0 ? vmul(lag, -1) : lag);
+      u.uComPar.value[i].set(act, 280 * (0.35 + act), 160 * (0.35 + act), 3.2 * (0.5 + act));   // display units: ion-tail length, dust-tail length, coma
+    });
+    for (let i = COMETS.length; i < 3; i++) u.uComPar.value[i].set(0, 0, 0, 0);
+  };
+}
+
+/* ---------- 10. HDR PIPELINE: eye-like auto-exposure, bloom, ACES, saturation, grain ---------- */
+function buildPost(ctx) {
+  const { renderer, scene, camera, U } = ctx;
+  // (a) Auto-exposure. The frame is metered into a 32 x 18 image; a 1 x 1 GPU feedback texture (GPUComputationRenderer)
+  // holds the eye's current adaptation and drifts toward the metered value: quickly when things get brighter, slowly
+  // when they get darker. Because sunlight falls as 1 / distance^2, the allowed range follows the Sun's distance:
+  // Saturn, with 1% of Earth's sunlight, still glows richly, only softer.
+  const meterRT = new THREE.WebGLRenderTarget(32, 18, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const meterMat = new THREE.ShaderMaterial({
+    uniforms: { tScene: { value: null }, tGlow: { value: ctx.glowRT.texture }, uCap: { value: 3 } }, depthTest: false, depthWrite: false,
+    vertexShader: VS_SCREEN,
+    fragmentShader: FS_HEAD + /* glsl */`
+      varying vec2 vUv; uniform sampler2D tScene, tGlow; uniform float uCap;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float cap = uCap, s = 0.0;                                       // capped at 3x a sunlit white surface; the Sun's own disk is metered separately
+        for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) {
+          vec2 uv = vUv + (vec2(float(i), float(j)) - 1.5) / vec2(128.0, 72.0);
+          s += min(dot(texture(tScene, uv).rgb + texture(tGlow, uv).rgb, vec3(0.2126, 0.7152, 0.0722)), cap);
+        }
+        gl_FragColor = vec4(s / 16.0, 0.0, 0.0, 1.0);
+      }` });
+  const meterQuad = new FullScreenQuad(meterMat);
+  const gpu = new GPUComputationRenderer(1, 1, renderer); gpu.setDataType(THREE.HalfFloatType);
+  const init = gpu.createTexture(); init.image.data.set([0.3, 0, 0, 1]);
+  const expoVar = gpu.addVariable('tExpo', FS_HEAD + /* glsl */`
+      uniform sampler2D uMeter; uniform float uDt, uSnap, uRef, uSunTerm;
+      void main() {
+        #include <logdepthbuf_fragment>
+        float prev = texture(tExpo, vec2(0.5)).r, s = 0.0, ws = 0.0;     // log2 of the exposure
+        for (int j = 0; j < 18; j++) for (int i = 0; i < 32; i++) {
+          vec2 uv = (vec2(float(i), float(j)) + 0.5) / vec2(32.0, 18.0), q = uv * 2.0 - 1.0;
+          float l = texture(uMeter, uv).r, w = 1.0 - 0.28 * dot(q, q);
+          float l3 = l * l * l; s += w * l3 * l3; ws += w;               // a high-power mean: weighted toward what is bright, as the eye is,
+                                                                         // so a small sunlit subject on a black sky is not over-exposed
+        }
+        float Lm = pow(s / ws + uSunTerm, 1.0 / 6.0);                    // + the Sun's disk, which is too small for the meter grid to catch reliably
+        float target = clamp(0.52 / pow(max(Lm, 1e-7), 0.86), uRef * 0.7, uRef * 1.5);         // the scene sets the reference; the meter only fine-tunes it
+        float lt = log2(target);
+        float k = uSnap > 0.5 ? 1.0 : 1.0 - exp(-uDt * (lt < prev ? 1.5 : 0.38));
+        gl_FragColor = vec4(mix(prev, lt, k), Lm, 0.0, 1.0);
+      }`, init);
+  gpu.setVariableDependencies(expoVar, [expoVar]);
+  expoVar.material.vertexShader = VS_SCREEN;
+  Object.assign(expoVar.material.uniforms, { uMeter: { value: meterRT.texture }, uDt: { value: 0.016 }, uSnap: { value: 1 }, uRef: { value: 1 }, uSunTerm: { value: 0 } });
+  const gpuErr = gpu.init(); if (gpuErr) throw new Error(gpuErr);
+  U.expo.value = gpu.getCurrentRenderTarget(expoVar).texture;
+
+  // (b) lens: add the soft-light layer, apply the exposure. Runs right after the scene render, before bloom.
+  class LensPass extends Pass {
+    constructor() {
+      super();
+      this.material = new THREE.ShaderMaterial({
+        uniforms: { tScene: { value: null }, tGlow: { value: ctx.glowRT.texture }, uExpo: U.expo }, depthTest: false, depthWrite: false,
+        vertexShader: VS_SCREEN,
+        fragmentShader: FS_HEAD + GLSL_EXPO + /* glsl */`
+          varying vec2 vUv; uniform sampler2D tScene, tGlow;
+          void main() {
+            #include <logdepthbuf_fragment>
+            vec3 c = (texture(tScene, vUv).rgb + texture(tGlow, vUv).rgb) * exposureNow();
+            gl_FragColor = vec4(min(c, vec3(2000.0)), 1.0);
+          }` });
+      this.quad = new FullScreenQuad(this.material);
+    }
+    render(r, writeBuffer, readBuffer) {
+      meterMat.uniforms.tScene.value = readBuffer.texture; meterMat.uniforms.uCap.value = 3 / ctx.expoRef;
+      r.setRenderTarget(meterRT); meterQuad.render(r);
+      const cu = expoVar.material.uniforms; cu.uDt.value = ctx.dt; cu.uRef.value = ctx.expoRef; cu.uSnap.value = ctx.snap ? 1 : 0; cu.uSunTerm.value = ctx.sunTerm;
+      gpu.compute();
+      U.expo.value = gpu.getCurrentRenderTarget(expoVar).texture;
+      this.material.uniforms.tScene.value = readBuffer.texture;
+      r.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad.render(r);
+    }
+    dispose() { this.material.dispose(); this.quad.dispose(); }
+  }
+  // (c) grade: after ACES tone mapping, a gentle saturation boost and fine film grain
+  class GradePass extends Pass {
+    constructor() {
+      super();
+      this.material = new THREE.ShaderMaterial({
+        uniforms: { tDiffuse: { value: null }, uSeed: { value: 0 }, uRes: U.resOut }, depthTest: false, depthWrite: false,
+        vertexShader: VS_SCREEN,
+        fragmentShader: FS_HEAD + /* glsl */`
+          varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uSeed; uniform vec2 uRes;
+          float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+          void main() {
+            #include <logdepthbuf_fragment>
+            vec3 c = texture(tDiffuse, vUv).rgb;
+            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            c = mix(vec3(l), c, 1.17);                                    // saturation boost
+            vec2 px = floor(vUv * uRes);
+            float g = hash(px + uSeed) + hash(px * 1.7 - uSeed) - 1.0;
+            c += g * 0.022 * (1.0 - 0.6 * l);                             // grain, strongest in the shadows
+            gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+          }` });
+      this.quad = new FullScreenQuad(this.material);
+    }
+    render(r, writeBuffer, readBuffer) {
+      this.material.uniforms.tDiffuse.value = readBuffer.texture; this.material.uniforms.uSeed.value = (ctx.frameNo * 7.13) % 289;
+      r.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.quad.render(r);
+    }
+    dispose() { this.material.dispose(); this.quad.dispose(); }
+  }
+  const composer = ctx.composer = new EffectComposer(renderer);        // half-float (HDR) buffers
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new LensPass());
+  const bloom = ctx.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.70, 0.70, 1.0);   // generous and soft
+  composer.addPass(bloom);
+  composer.addPass(new OutputPass());                                   // ACES filmic tone mapping + sRGB
+  composer.addPass(new GradePass());
+}
+
+/* ---------- 11. START-UP, CONTROLS AND THE FRAME LOOP ---------- */
+const PLANET_IDS = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+const PLANET_NAMES = { mercury: 'Mercury', venus: 'Venus', earth: 'Earth', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn', uranus: 'Uranus', neptune: 'Neptune' };
+const OVERVIEW_PITCH = 60 * DEG;            // seen from above, tilted 30 degrees
+const DRIFT = 0.55 * DEG;                   // rad per second: the slow turn while nobody is touching anything
+const GLIDE_S = 3.0;                        // seconds to glide to a planet or back
+const SUN_LUM = 1.9;                        // brightness of the Sun's disk
+const EXPO_BASE = 1.6;                      // exposure for the whole system; following a planet it rises as its sunlight falls
+const RING_FAST = Math.sqrt(GM_SATURN / RING.C_IN ** 3);
+const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+async function main() {
+  // WebGL 2 with HDR (float) render targets is required; otherwise one calm line of text.
+  let probe = null;
+  try { probe = document.createElement('canvas').getContext('webgl2'); } catch (e) { probe = null; }
+  if (!probe || !(probe.getExtension('EXT_color_buffer_float') || probe.getExtension('EXT_color_buffer_half_float')))
+    return calmNote('This journey needs WebGL 2 · please open it in a recent browser');
+  const qName = pickQuality(probe), Q = QUALITY[qName];
+  { const lose = probe.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); }
+  try {
+    THREE = await import('three');
+    ({ EffectComposer } = await import('three/addons/postprocessing/EffectComposer.js'));
+    ({ RenderPass } = await import('three/addons/postprocessing/RenderPass.js'));
+    ({ UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js'));
+    ({ OutputPass } = await import('three/addons/postprocessing/OutputPass.js'));
+    ({ GPUComputationRenderer } = await import('three/addons/misc/GPUComputationRenderer.js'));
+    ({ Pass, FullScreenQuad } = await import('three/addons/postprocessing/Pass.js'));
+  } catch (e) { return calmNote('The journey could not load · please check your connection and reload'); }
+
+  const canvas = $('view');
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
+  } catch (e) { return calmNote('This journey needs WebGL 2 · please open it in a recent browser'); }
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1;   // applied by OutputPass
+  renderer.setClearColor(0x000000, 1);
+  const scene = new THREE.Scene(); scene.matrixAutoUpdate = false;
+  const camera = new THREE.PerspectiveCamera(50, 1, 2e-5, 2e11);      // logarithmic depth buffer: any range of distances
+
+  // ---- files (each may fail on its own; the page then falls back to procedural surfaces) ----
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const loadTex = (name, srgb) => new Promise(res => new THREE.TextureLoader().load('assets/textures/' + name, t => {
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = aniso; res(t);
+  }, undefined, () => res(null)));
+  const loadJSON = name => fetch('assets/data/' + name).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const [day, night, cloud, normal, spec, moon, stars, mw] = await Promise.all([
+    loadTex('earth_atmos_2048.jpg', true), loadTex('earth_lights_2048.png', true), loadTex('earth_clouds_1024.png', false),
+    loadTex('earth_normal_2048.jpg', false), loadTex('earth_specular_2048.jpg', false), loadTex('moon_1024.jpg', true),
+    loadJSON('stars.6.json'), loadJSON('mw.json')]);
+
+  // ---- the moment the page opens: every planet, moon and comet starts where it really is now ----
+  const jd0 = jdFromMs(Date.now()) + T_START * RATE_START / 86400;
+  anchorPeriods(jd0);
+  startMoons(jd0);
+
+  // ---- shared uniforms ----
+  const noiseTex = (() => {
+    const N = 64, d = new Uint8Array(N * N * N * 4), rnd = mulberry(1234);
+    for (let i = 0; i < d.length; i++) d[i] = (rnd() * 256) | 0;
+    const t = new THREE.Data3DTexture(d, N, N, N);
+    t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter;
+    t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  })();
+  const V3 = () => ({ value: new THREE.Vector3() });
+  const U = { noise: { value: noiseTex }, expo: { value: null }, camX: V3(), camY: V3(), camZ: V3(), camR: V3(), camU: V3(), camF: V3(),
+    res: { value: new THREE.Vector2(1, 1) }, resOut: { value: new THREE.Vector2(1, 1) }, px: { value: 1 } };
+  const ctx = { renderer, scene, camera, Q, U, jd0, data: { stars, mw }, tex: { day, night, cloud, normal, spec, moon }, dt: 0.016, expoRef: EXPO_BASE, sunTerm: 0, snap: true, frameNo: 0 };
+
+  buildGlow(ctx);          // creates the soft-light target the exposure meter also reads
+  buildPost(ctx);          // creates the exposure texture every sky shader reads
+  buildSky(ctx);
+  buildBodies(ctx);
+  buildEarth(ctx);
+  buildSaturn(ctx);
+  buildBelt(ctx);
+  buildOrbits(ctx);
+  const { composer, sun, body } = ctx, sunU = sun.material.uniforms;
+  sunU.uL.value = SUN_LUM;
+
+  // ---- the camera: it circles a centre (the Sun, or the planet it follows), and every move is eased ----
+  const cam = { yaw: 0, pitch: OVERVIEW_PITCH, dist: 1e4, pan: [0, 0, 0] };
+  const goal = { yaw: 0, pitch: OVERVIEW_PITCH, dist: 1e4, pan: [0, 0, 0] };
+  { const e = planetDisp('earth', jd0); cam.yaw = goal.yaw = Math.atan2(e[1], e[0]) - 25 * DEG; }   // Earth in the near half of the view
+  let focus = null, glide = null, userZoomed = false, overviewD = 1e4, exit = null;
+  const followDist = id => {
+    const R = dispR(PLANETS[id].R); let d = 5.5 * R;
+    for (const m of MOONS) if (m.parent === id) d = Math.max(d, 1.7 * moonDispDist(m));
+    return id === 'saturn' ? Math.max(d, 7.5 * R) : d;
+  };
+  const minDist = () => focus ? dispR(PLANETS[focus].R) * 1.35 : SUN_DR * 1.7;
+  const maxDist = () => focus ? followDist(focus) * 8 : overviewD * 2.5;
+
+  // ---- size, pixel ratio, adaptive resolution ----
+  let scale = 1, pxAngle = 1e-3, tanY = 0.4663, aspect = 1;
+  // the nearest distance at which the whole of Neptune's orbit fits on screen, seen from the overview's tilt
+  function fitOverview() {
+    const cp = Math.cos(OVERVIEW_PITCH), sp = Math.sin(OVERVIEW_PITCH), R = NEPTUNE_EDGE, tx = tanY * aspect * 0.93, ty = tanY * 0.87;   // room for the slider
+    const fits = D => {
+      for (let i = 0; i < 96; i++) {
+        const a = i / 96 * TAU, vx = R * Math.cos(a) - D * cp, vy = R * Math.sin(a), vz = -D * sp;
+        const z = -(vx * cp + vz * sp), y = -vx * sp + vz * cp;          // camera at D (cos p, 0, sin p) looking at the Sun
+        if (z <= 0 || Math.abs(vy) > z * tx || Math.abs(y) > z * ty) return false;
+      }
+      return true;
+    };
+    let lo = R, hi = R * 40;
+    for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+    return hi;
+  }
+  function resize() {
+    const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+    // The canvas stays at full resolution; the scene is rendered into buffers `scale` times smaller when the GPU needs
+    // relief, and the final pass upscales it (and adds grain at true pixel size).
+    const prOut = Math.min(window.devicePixelRatio || 1, Q.dpr), pr = prOut * scale;
+    renderer.setPixelRatio(prOut); renderer.setSize(w, h, false);
+    composer.setPixelRatio(pr); composer.setSize(w, h);
+    U.resOut.value.set(w * prOut, h * prOut);
+    ctx.sizeGlow(w * pr, h * pr);
+    aspect = w / h;
+    camera.fov = 2 * Math.atan(Math.tan(25 * DEG) * clamp(1.35 / aspect, 1, 1.9)) / DEG;   // keep a wide enough view on tall screens
+    camera.aspect = aspect; camera.updateProjectionMatrix();
+    tanY = Math.tan(camera.fov * DEG / 2); pxAngle = 2 * tanY / (h * pr);
+    U.res.value.set(w * pr, h * pr); U.px.value = pr * clamp(h / 850, 0.8, 1.5);
+    overviewD = fitOverview();
+    if (!focus && !glide && !userZoomed) goal.dist = overviewD;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+  cam.dist = overviewD * 1.12;                                     // opens just a little farther out, and settles
+
+  // Glide to a planet (id) or back to the whole system (null). The path keeps the destination's place on screen moving
+  // steadily toward the centre while the distance changes by a steady factor, so nothing rushes past.
+  const vR = new THREE.Vector3(1, 0, 0), vU = new THREE.Vector3(0, 1, 0), vF = new THREE.Vector3(0, 0, -1);
+  let simT = 0, focusRate = RATE_FOCUS, userRate = RATE_START;
+  const jdNow = () => jd0 + simT / 86400;
+  function glideTo(id) {
+    if (exit || (id === focus && !glide)) return;
+    const jd = jdNow(), from = glide ? null : focus;
+    // starting from the middle of another glide: start from wherever the camera is looking now
+    const base = glide ? cam.center.slice() : vadd(from ? planetDisp(from, jd) : [0, 0, 0], cam.pan);
+    glide = { t0: performance.now(), from, base: vsub(base, from ? planetDisp(from, jd) : [0, 0, 0]), to: id, d0: cam.dist, y0: cam.yaw, p0: cam.pitch, bump: 0 };
+    if (id) {
+      const P = planetDisp(id, jd), az = Math.atan2(-P[1], -P[0]);  // toward the Sun, as seen from the planet
+      const ph = (id === 'saturn' ? 30 : 48) * DEG;                 // look at its sunlit side (Saturn: with its rings' shadow mostly behind it)
+      const opts = [az + ph, az - ph].map(a => a + TAU * Math.round((cam.yaw - a) / TAU));
+      goal.yaw = Math.abs(opts[0] - cam.yaw) < Math.abs(opts[1] - cam.yaw) ? opts[0] : opts[1];
+      goal.pitch = (id === 'saturn' ? 24 : 28) * DEG;
+      goal.dist = followDist(id);
+      if (from) glide.bump = Math.max(0, Math.log(vlen(vsub(P, planetDisp(from, jd))) * 1.3 / Math.max(cam.dist, goal.dist)));   // high enough to see both
+      focusRate = RATE_FOCUS;
+    } else {
+      goal.yaw = cam.yaw; goal.pitch = OVERVIEW_PITCH; goal.dist = overviewD; userZoomed = false;
+    }
+    goal.pan = [0, 0, 0];
+    focus = id;
+  }
+  let driftW = 0, lastInput = -1e9;
+  function stepCamera(now, dt, jd) {
+    const k = 1 - Math.exp(-dt * 6);
+    if (!REDUCED && !glide) {                                        // the slow drift, eased in once nobody has touched anything for 4 s
+      const idle = now - lastInput > 4000 || exit;
+      driftW += ((idle ? 1 : 0) - driftW) * (1 - Math.exp(-dt * (idle ? 0.5 : 5)));
+      goal.yaw += DRIFT * dt * driftW;
+    }
+    goal.pitch = clamp(goal.pitch, -82 * DEG, 85 * DEG);
+    if (exit) goal.dist *= Math.exp(dt * 0.5);                        // leaving: drift slowly outward as the screen fades
+    else goal.dist = clamp(goal.dist, minDist(), maxDist());
+    let C;
+    if (glide) {
+      const x = clamp((now - glide.t0) / (GLIDE_S * 1000), 0, 1), e = smoother(x);
+      const c0 = vadd(glide.from ? planetDisp(glide.from, jd) : [0, 0, 0], glide.base), c1 = glide.to ? planetDisp(glide.to, jd) : [0, 0, 0];
+      cam.yaw = mix(glide.y0, goal.yaw, e); cam.pitch = mix(glide.p0, goal.pitch, e);
+      cam.dist = Math.exp(mix(Math.log(glide.d0), Math.log(goal.dist), e) + glide.bump * Math.sin(Math.PI * e));
+      let ec;
+      if (glide.from && glide.to) ec = e;                            // planet to planet: rise a little, cross, come down
+      else if (goal.dist < glide.d0) ec = 1 - (1 - e) * cam.dist / glide.d0;
+      else ec = e * cam.dist / goal.dist;
+      C = vmix(c0, c1, clamp(ec, 0, 1));
+      cam.pan = [0, 0, 0];
+      if (x >= 1) glide = null;
+    } else {
+      cam.yaw += (goal.yaw - cam.yaw) * k; cam.pitch += (goal.pitch - cam.pitch) * k;
+      cam.dist = Math.exp(mix(Math.log(cam.dist), Math.log(goal.dist), k));
+      cam.pan = vmix(cam.pan, goal.pan, k);
+      C = vadd(focus ? planetDisp(focus, jd) : [0, 0, 0], cam.pan);
+    }
+    cam.center = C;
+    const cp = Math.cos(cam.pitch), dir = [cp * Math.cos(cam.yaw), cp * Math.sin(cam.yaw), Math.sin(cam.pitch)];
+    return { pos: vmad(C, dir, cam.dist), f: vmul(dir, -1) };
+  }
+
+  // ---- where a body is on screen (CSS pixels), from the camera of the last frame ----
+  const screenOf = rel => {
+    const z = rel[0] * vF.x + rel[1] * vF.y + rel[2] * vF.z; if (z <= 1e-6) return null;
+    const w = window.innerWidth, h = window.innerHeight;
+    return { x: w / 2 + (rel[0] * vR.x + rel[1] * vR.y + rel[2] * vR.z) / (z * tanY * aspect) * w / 2,
+             y: h / 2 - (rel[0] * vU.x + rel[1] * vU.y + rel[2] * vU.z) / (z * tanY) * h / 2, z };
+  };
+  const pxRadius = (b, z) => b.R / z / (2 * tanY / window.innerHeight) * (b.id === 'saturn' ? 2.3 : 1);   // Saturn: to the rings' edge
+  function pick(x, y, touch) {
+    let best = null, bd = 1e9;
+    for (const id of PLANET_IDS) {
+      const b = body[id], s = screenOf(b.rel); if (!s) continue;
+      const reach = Math.max(pxRadius(b, s.z) + 8, touch ? 26 : 16), d = Math.hypot(s.x - x, s.y - y);
+      if (d < reach && d / reach < bd) { bd = d / reach; best = id; }
+    }
+    return best;
+  }
+
+  // ---- input: drag to turn, scroll or pinch to zoom, right-drag or two-finger drag to pan, click or tap a planet ----
+  const wake = () => { lastInput = performance.now(); };
+  ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart'].forEach(ev => window.addEventListener(ev, wake, { passive: true }));
+  const rotateBy = (dx, dy) => { goal.yaw -= dx * 0.0055; goal.pitch += dy * 0.0045; };
+  const zoomBy = f => { goal.dist *= f; if (!focus) userZoomed = true; };
+  const panBy = (dx, dy) => {
+    if (glide) return;
+    const s = cam.dist * 2 * tanY / window.innerHeight;
+    let p = vadd(goal.pan, vadd(vmul([vR.x, vR.y, vR.z], -dx * s), vmul([vU.x, vU.y, vU.z], dy * s)));
+    const lim = focus ? dispR(PLANETS[focus].R) * 12 : NEPTUNE_EDGE * 1.2, l = vlen(p);
+    if (l > lim) p = vmul(p, lim / l);
+    goal.pan = p;
+  };
+  const pointers = new Map();
+  let tap = null, pinch = null;
+  const two = () => { const [a, b] = [...pointers.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
+  canvas.classList.add('grab');
+  canvas.addEventListener('contextmenu', e => e.preventDefault());
+  canvas.addEventListener('pointerdown', e => {
+    if (exit) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, pan: e.pointerType === 'mouse' && (e.button === 2 || e.button === 1 || e.shiftKey) });
+    tap = pointers.size === 1 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), ok: true, touch: e.pointerType !== 'mouse' } : null;
+    pinch = pointers.size === 2 ? two() : null;
+    canvas.classList.add('grabbing'); canvas.classList.remove('point');
+  });
+  canvas.addEventListener('pointermove', e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) {                                                         // hovering: a pointer over anything clickable
+      if (e.pointerType === 'mouse') canvas.classList.toggle('point', !!pick(e.clientX, e.clientY, false));
+      return;
+    }
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (tap && tap.id === e.pointerId && tap.ok) { if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 6) tap.ok = false; else return; }
+    if (pointers.size === 1) { if (p.pan) panBy(dx, dy); else rotateBy(dx, dy); }
+    else if (pointers.size === 2 && pinch) {
+      const n = two(); zoomBy(pinch.d / n.d); panBy(n.x - pinch.x, n.y - pinch.y); pinch = n;
+    }
+  });
+  const release = e => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (e.type === 'pointerup' && tap && tap.id === e.pointerId && tap.ok && performance.now() - tap.t < 650) {
+      const id = pick(e.clientX, e.clientY, tap.touch);
+      if (id) { if (id !== focus) glideTo(id); else goal.pan = [0, 0, 0]; }
+      else if (focus) glideTo(null);                                // empty space: back to the whole system
+    }
+    tap = null; pinch = pointers.size === 2 ? two() : null;
+    if (!pointers.size) canvas.classList.remove('grabbing');
+  };
+  canvas.addEventListener('pointerup', release); canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('wheel', e => {
+    e.preventDefault(); if (exit) return;
+    let dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    dy = clamp(dy, -240, 240);
+    zoomBy(Math.exp(dy * (e.ctrlKey ? 0.006 : 0.0012)));          // ctrl + wheel is a trackpad pinch
+  }, { passive: false });
+
+  // ---- interface: planet names, the time slider, the corner note, one arrow ----
+  const nextEl = $('next'), veil = $('veil'), fpsEl = $('fps'), labelsEl = $('labels'), timeEl = $('time'), rateEl = $('rate'), rateLbl = $('rateLbl'), cornerEl = $('corner');
+  if (SHOW_FPS) fpsEl.style.display = 'block';
+  const labels = PLANET_IDS.map(id => {
+    const el = document.createElement('div'), c = ORBIT_COLORS[id];
+    el.className = 'lbl'; el.textContent = PLANET_NAMES[id];
+    el.style.color = 'rgb(' + c.map(v => Math.round(255 * (0.6 + 0.4 * v))).join(',') + ')';
+    labelsEl.appendChild(el); return { id, el, on: true };
+  });
+  function placeLabels() {
+    const w = window.innerWidth, h = window.innerHeight;
+    for (const L of labels) {
+      const b = body[L.id], s = screenOf(b.rel), ok = !!s && s.x > -80 && s.x < w + 20 && s.y > -20 && s.y < h + 20;
+      if (ok !== L.on) { L.on = ok; L.el.style.opacity = ok ? '' : '0'; }
+      if (ok) L.el.style.transform = 'translate3d(' + (s.x + Math.max(pxRadius(b, s.z), 2) + 7).toFixed(1) + 'px,' + (s.y - 5.5).toFixed(1) + 'px,0)';
+    }
+  }
+  let sliderHeld = false, sliderT = -1e9;
+  rateEl.value = Math.round(1000 * rateToSlider(RATE_START));
+  rateEl.addEventListener('input', () => { const r = sliderToRate(rateEl.value / 1000); if (focus) focusRate = r; else userRate = r; sliderT = performance.now(); });
+  rateEl.addEventListener('pointerdown', () => { sliderHeld = true; timeEl.classList.add('held'); });
+  window.addEventListener('pointerup', () => { if (sliderHeld) { sliderHeld = false; timeEl.classList.remove('held'); sliderT = performance.now(); } });
+  window.addEventListener('pointercancel', () => { sliderHeld = false; timeEl.classList.remove('held'); });
+  rateEl.addEventListener('keydown', e => { e.stopPropagation(); sliderT = performance.now(); });   // its arrow keys move the slider, not the page
+
+  let arrowShown = false, litTimer = 0;
+  const light = () => { if (!arrowShown) return; nextEl.classList.add('lit'); clearTimeout(litTimer); litTimer = setTimeout(() => nextEl.classList.remove('lit'), 3000); };
+  nextEl.addEventListener('pointerenter', light); nextEl.addEventListener('pointermove', light);
+  window.addEventListener('pointerdown', light);
+  const startExit = () => {
+    if (exit || !arrowShown) return;
+    exit = { t0: performance.now() }; nextEl.classList.remove('on', 'lit'); nextEl.style.pointerEvents = 'none';
+    pointers.clear(); glide = null; canvas.style.pointerEvents = 'none';
+    // fade to black over 3 s while drifting outward, then open the next page (keeping ?q=)
+    setTimeout(() => { veil.style.transition = 'opacity 3s linear'; veil.style.opacity = 1; }, 300);
+    setTimeout(() => { location.href = 'page2.html' + (Q_FORCED ? '?q=' + Q_FORCED : ''); }, 3500);
+  };
+  nextEl.addEventListener('click', startExit);
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight') startExit();
+    else if (e.key === 'Escape') {
+      if (focus || glide) glideTo(null);
+      else { goal.pan = [0, 0, 0]; goal.pitch = OVERVIEW_PITCH; goal.dist = overviewD; userZoomed = false; }   // already there: recentre
+    }
+    else if (e.key === '+' || e.key === '=') zoomBy(0.8);
+    else if (e.key === '-' || e.key === '_') zoomBy(1.25);
+  });
+
+  // ---- one frame ----
+  let lr = Math.log(RATE_START), sunTau = 0, granT = 0, held = false, uiOn = null, shownRate = '', expoNow = EXPO_BASE;
+  let last = 0, fpsAcc = 0, fpsN = 0, slow = 0, fast = 0, started = false, rateNow = RATE_START;
+  const sunRot = planetFrameW('sun', spinW('sun', jd0));
+  const NOTE = 'Speeds are real · sizes and distances are not to scale';
+  function frame(now, dt) {
+    ctx.dt = dt; ctx.frameNo++;
+    // the clock: eased (in the logarithm) toward the slider's speed, or toward 1 s = 10 min while following a planet
+    lr += (Math.log(focus ? focusRate : userRate) - lr) * (1 - Math.exp(-dt * 1.5));
+    const rate = rateNow = Math.exp(lr), simDt = rate * dt;
+    simT += simDt;
+    const jd = jdNow();
+    let heldNow = ctx.advance(simDt, rate);
+    heldNow = heldNow || capFactor(SUN_OMEGA, rate) < 0.999 || capFactor(RING_FAST, rate) < 0.999;
+    sunTau += simDt * capFactor(SUN_OMEGA, rate); granT += dt * Math.min(rate, 1500);
+    // moons fade in once the glide to their planet is nearly done, and out as soon as we leave
+    for (const b of ctx.bodies) if (b.parent) {
+      const want = focus === b.parent && (!glide || now - glide.t0 > GLIDE_S * 450) ? 1 : 0;
+      b.show = (b.show || 0) + (want - (b.show || 0)) * (1 - Math.exp(-dt * 2.4)); if (!want && b.show < 0.003) b.show = 0;
+      // and fade out while one swings very close past the lens (distance from the last frame's camera)
+      b.vis = b.show * (b.dist ? sstep(0.25, 0.5, b.dist / Math.max(cam.dist, 1)) : 1);
+    }
+
+    const { pos, f } = stepCamera(now, dt, jd), q = quatFromLook(f, NORTH);
+    camera.quaternion.set(q[0], q[1], q[2], q[3]); camera.position.set(0, 0, 0); camera.updateMatrixWorld(true);
+    vR.set(1, 0, 0).applyQuaternion(camera.quaternion); vU.set(0, 1, 0).applyQuaternion(camera.quaternion); vF.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    U.camR.value.copy(vR); U.camU.value.copy(vU); U.camF.value.copy(vF);
+    U.camX.value.copy(vR).multiplyScalar(tanY * aspect); U.camY.value.copy(vU).multiplyScalar(tanY); U.camZ.value.copy(vF);
+
+    ctx.updateBodies(jd, pos, pxAngle);
+    ctx.updateEarth(jd);
+    ctx.updateSaturn(jd, pos, simDt, rate);
+    ctx.updateBelt(jd, pos);
+    ctx.updateOrbits(pos, cam.dist);
+
+    // the Sun, at the origin of the world
+    const ds = vlen(pos), relSun = vmul(pos, -1), toSun = vmul(relSun, 1 / ds), pxR = SUN_DR / ds / pxAngle, halfPx = Math.max(pxR * 1.3 + 2, 6);
+    placeObject(sun, [1, 0, 0], [0, 1, 0], [0, 0, 1], relSun);
+    sunU.uHalfPx.value = halfPx; sunU.uHalf.value = halfPx * pxAngle * ds; sunU.uPxR.value = pxR; sunU.uVis.value = 1; sunU.uSimT.value = granT; sunU.uOccR.value = 0;
+    { const a = SUN_OMEGA * sunTau; setMat3(sunU.uRot.value, rotAbout(sunRot.x, sunRot.z, a), rotAbout(sunRot.y, sunRot.z, a), sunRot.z); }
+    // zoomed far out the Sun shrinks to a star, and gets the same soft six-point spikes as the others
+    { const k = 3.2 * (1 - sstep(1.3, 2.6, pxR)); ctx.sparkle(1, toSun, [k, k * 0.98, k * 0.95], 44); }
+
+    ctx.updateGlow(jd, pos);
+    // exposure: set for the whole system, and raised for a planet farther from the Sun as we follow it
+    const ref = focus ? 1.05 * Math.pow(irrAt(body[focus].rAu), -0.45) : EXPO_BASE;
+    expoNow = Math.exp(mix(Math.log(expoNow), Math.log(ref), 1 - Math.exp(-dt * 1.2)));
+    ctx.expoRef = expoNow;
+    ctx.renderGlow();
+    composer.render(dt);
+
+    // interface
+    placeLabels();
+    const on = !exit && (now - lastInput < 3000 || sliderHeld);
+    if (on !== uiOn) { uiOn = on; labelsEl.classList.toggle('on', on); timeEl.classList.toggle('on', on); }
+    const lbl = rateLabel(rate); if (lbl !== shownRate) { shownRate = lbl; rateLbl.textContent = lbl; }
+    if (!sliderHeld && now - sliderT > 900) { const v = Math.round(1000 * rateToSlider(rate)); if (+rateEl.value !== v) rateEl.value = v; }
+    if (heldNow !== held) { held = heldNow; cornerEl.textContent = NOTE + (held ? ' · spin slowed' : ''); }
+  }
+
+  // ---- start on black: compile every shader, render a few warm-up frames, then fade in ----
+  renderer.compile(scene, camera);
+  for (let i = 0; i < 5; i++) frame(performance.now(), 0.016);
+  ctx.snap = false;
+  veil.style.transition = 'opacity 2.6s ease'; veil.style.opacity = 0;
+  lastInput = performance.now() + 2500;                            // names and slider stay for the first few seconds
+  setTimeout(() => { if (exit) return; arrowShown = true; nextEl.style.display = 'block'; requestAnimationFrame(() => nextEl.classList.add('on')); }, 2600);
+  if (FOCUS_START && PLANET_IDS.includes(FOCUS_START)) glideTo(FOCUS_START);
+
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (!started) { started = true; last = now; }
+    const raw = (now - last) / 1000, dt = clamp(raw, 0, 0.1); last = now;
+    frame(now, dt);
+    // frame rate: shown on request, and used to lower the resolution a step if the GPU cannot keep up
+    fpsAcc += raw; fpsN++;
+    if (fpsAcc >= 1) {
+      const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+      if (SHOW_FPS) fpsEl.textContent = fps.toFixed(0) + ' fps  ' + qName + '  ' + Math.round(scale * 100) + '%  x' + rateNow.toFixed(0) + '  ' + (focus || 'system');
+      if (fps < 50) { slow++; fast = 0; } else { slow = 0; fast = fps > 58 ? fast + 1 : 0; }
+      if (slow >= 2 && scale > 0.5) { scale = Math.max(0.5, scale * 0.85); slow = 0; resize(); }
+      else if (fast >= 12 && scale < 1) { scale = Math.min(1, scale * 1.1); fast = 0; resize(); }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+main().catch(e => { console.error(e); calmNote('The journey could not start · please reload'); });
+</script>
+</body>
+</html>

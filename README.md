@@ -13,6 +13,9 @@ scroll through, built from real astronomical images.
    the Solar System, Proxima Centauri, TRAPPIST-1, 51 Pegasi, Kepler-186,
    Kepler-90 — and meet their planets.
 5. **Rebirth** — a star collapses, flashes and explodes, and the cycle begins again.
+6. **The Solar System** — after the last chapter, the story goes on to a page
+   of its own: the Sun with all eight planets circling it at their true pace
+   (`/solar-system/page1.html`, see below).
 
 Each picture has two layers: its glowing gas (the reference image itself) and
 tens of thousands of particles sampled from it, which fly from one picture to
@@ -70,6 +73,28 @@ Star facts (type, distance, a note) sit with the star positions in
 `src/scene/sky/catalogue.ts`; six constellations are ready (Leo and Scorpius
 too), each with its atlas figure.
 
+## The Solar System page
+
+`public/solar-system/` is the first page of *A journey through the universe*,
+copied **byte for byte** from the `journey-universe` repository (commit
+`0bcc2ed`): `index.html`, `page1.html`, `CREDITS.md` and `assets/`. It is
+deployed exactly as written and nothing in this repository edits it — do not
+change it here. To update it, copy the files over again from that repository
+and keep the folder's layout (the page loads `assets/…` by relative path).
+It is a standalone page (three.js r184 from jsDelivr); Vite copies it into
+`dist/` untouched.
+
+It is reached from the end of the story: the main button of the Rebirth
+chapter, the ring after the chapter dots, and the end of the text version.
+`src/journey/leave.ts` fades the screen to black first, so the two pages meet
+in the dark (the Solar System opens from black).
+
+Its own "next" arrow opens `page2.html`, which doesn't exist yet. Until it
+does, `vercel.json` sends that address to `public/after-solar-system.html`,
+which goes back to the start of Stardust Origin. Files win over rewrites on
+Vercel, so once a real `page2.html` is added to `public/solar-system/` it is
+served instead and the rewrite simply stops applying.
+
 ## Where things are
 
 The look of each picture lives in `src/look/`: `scenes.ts` (per-image
@@ -89,6 +114,7 @@ src/
     rig.ts                     the live values scroll and warps drive (morph, camera, warp)
     useJourney.ts              the GSAP ScrollTrigger timeline + the opening Big Bang
     warp.ts                    flying to a planetary system, between systems, and back
+    leave.ts                   fading to black before opening the Solar System page
   lib/                         device detection, seeded random, hashing, font loading
   ui/
     Overlay.tsx                the five HTML chapters

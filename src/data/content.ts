@@ -71,6 +71,11 @@ export interface Content {
     worlds: Chapter & { hint: string; note: string }
     rebirth: Chapter & { again: string }
   }
+  /**
+   * The page after the last chapter: the Solar System, a separate page kept
+   * exactly as written (public/solar-system/, see the README).
+   */
+  next: { label: string; cta: string; href: string }
   /** One per picture, in scroll order: stardust, Crab, Helix, the sky, the galaxy, the Crab again. */
   captions: {
     stardust: Caption
@@ -121,6 +126,12 @@ export const content: Content = {
         'When a massive star dies it scatters what it made across space. That dust will gather into new clouds, new stars and new worlds — as it once gathered into the Sun, the Earth and you.',
       again: 'Start again',
     },
+  },
+
+  next: {
+    label: 'The Solar System',
+    cta: 'Continue to the Solar System',
+    href: '/solar-system/page1.html',
   },
 
   captions: {

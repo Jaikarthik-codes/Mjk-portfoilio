@@ -111,6 +111,15 @@ export function TextApp() {
           <Figure caption={captions.supernova} />
         </Section>
 
+        <Section id="next" title="Next" heading={content.next.label}>
+          <p className="font-light leading-relaxed">
+            The journey goes on in 3D: the Sun with all eight planets circling it, each at its true pace.{' '}
+            <a href={content.next.href} className="text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">
+              {content.next.cta} <span aria-hidden="true">→</span>
+            </a>
+          </p>
+        </Section>
+
         <Section id="credits" title="Image credits">
           <p className="font-light text-white/70">The pictures in the 3D version are real astronomical images and an 1824 star atlas:</p>
           <ul className="mt-4 space-y-3 text-sm font-light">
