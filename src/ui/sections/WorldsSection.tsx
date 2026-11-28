@@ -1,4 +1,5 @@
 import { content } from '../../data/content'
+import { enterExplore } from '../../features/explore'
 import { openSystem } from '../../journey/warp'
 import { useStore } from '../../store/useStore'
 import { SectionHeading, SectionShell } from './SectionShell'
@@ -11,7 +12,7 @@ import { SectionHeading, SectionShell } from './SectionShell'
 export function WorldsSection() {
   const { worlds } = content.chapters
   const lit = useStore((state) => state.litSystem)
-  const away = useStore((state) => state.activeSystem !== null)
+  const away = useStore((state) => state.activeSystem !== null || state.explore !== 'off')
   const setListSystem = useStore((state) => state.setListSystem)
 
   return (
@@ -19,7 +20,7 @@ export function WorldsSection() {
       id="worlds"
       className="flex px-6 sm:px-[7vw] portrait:items-end portrait:pb-[max(2.5rem,6svh)] landscape:items-center"
     >
-      {/* Steps aside while you are off visiting a system. */}
+      {/* Steps aside while you are off visiting a system, or exploring. */}
       <div
         className={`scrim w-full max-w-md transition-opacity duration-500 landscape:max-w-[min(27rem,36vw)] ${
           away ? 'opacity-0' : 'opacity-100'
@@ -72,6 +73,18 @@ export function WorldsSection() {
             )
           })}
         </ul>
+
+        {/* Or leave the page and fly through the galaxy yourself. */}
+        <p className="mt-4">
+          <button
+            type="button"
+            onClick={enterExplore}
+            className="interactive inline-flex items-center gap-2 rounded-full border border-white/25 px-4 py-2 text-sm text-white/90 transition-colors hover:border-white/60 hover:text-white"
+          >
+            <span aria-hidden="true" className="text-ice">✦</span>
+            {content.explore.enter}
+          </button>
+        </p>
 
         <p className="mt-4 text-[11px] font-light leading-snug text-white/40 portrait:hidden">{worlds.note}</p>
       </div>

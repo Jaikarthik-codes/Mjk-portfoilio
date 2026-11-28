@@ -20,7 +20,7 @@
 html {
   background: var(--color-void);
   /* Keep the scrollbar's space reserved, so locking the scroll during a warp
-     (overflow: hidden, see journey/warp.ts) never shifts the layout. */
+     (overflow: hidden, see lib/scrollLock.ts) never shifts the layout. */
   scrollbar-gutter: stable;
 }
 
@@ -289,4 +289,113 @@ section[data-active='true'] .interactive {
   outline: 1px solid rgb(255 255 255 / 0.6);
   outline-offset: 4px;
   border-radius: 999px;
+}
+
+/* ── Explore mode (ui/explore/) ───────────────────────────────────────────── */
+/* The card for what the comet is near. */
+.explore-card {
+  border-radius: 1.25rem;
+  padding: 1rem 1.15rem 1.05rem;
+}
+
+/* Arrows at the screen's edge toward planetary systems out of view. The scene
+   moves each one (transform) and points it (--angle); data-side says which
+   side of the arrow its name goes. */
+.edge-marker {
+  position: fixed;
+  left: 0;
+  top: 0;
+  color: color-mix(in srgb, var(--tone, #a9ccff) 70%, #a9ccff);
+  transition: opacity 0.4s ease;
+  will-change: transform;
+}
+
+.edge-marker[data-shown='false'] {
+  opacity: 0;
+}
+
+.edge-arrow {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  rotate: var(--angle, 0rad);
+  filter: drop-shadow(0 0 4px rgb(4 5 10 / 0.9));
+}
+
+.edge-label {
+  position: absolute;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.6);
+  text-shadow: 0 0 6px rgb(4 5 10 / 0.95);
+}
+
+.edge-marker[data-side='left'] .edge-label {
+  right: 13px;
+  top: 0;
+  translate: 0 -50%;
+}
+
+.edge-marker[data-side='right'] .edge-label {
+  left: 13px;
+  top: 0;
+  translate: 0 -50%;
+}
+
+.edge-marker[data-side='below'] .edge-label {
+  top: 11px;
+  left: 0;
+  translate: -50% 0;
+}
+
+.edge-marker[data-side='above'] .edge-label {
+  bottom: 11px;
+  left: 0;
+  translate: -50% 0;
+}
+
+/* The joystick on touch screens: a glass ring with a knob. */
+.joystick {
+  width: 7.5rem;
+  height: 7.5rem;
+  border-radius: 9999px;
+  border: 1px solid rgb(169 204 255 / 0.22);
+  background: radial-gradient(circle, rgb(255 255 255 / 0.06), rgb(4 5 10 / 0.35) 70%);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  touch-action: none;
+  display: grid;
+  place-items: center;
+}
+
+.joystick-knob {
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.9), rgb(169 204 255 / 0.55));
+  box-shadow: 0 0 18px rgb(169 204 255 / 0.45);
+  pointer-events: none;
+}
+
+/* How to fly: readable at first, then it fades so the galaxy has the screen. */
+.explore-keys {
+  animation: explore-hint-fade 1.2s ease 12s forwards;
+}
+
+@keyframes explore-hint-fade {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .explore-keys {
+    animation-duration: 0s;
+  }
 }

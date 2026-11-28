@@ -1,6 +1,8 @@
 import gsap from 'gsap'
 import { content } from '../data/content'
 import { playCue } from '../features/audio'
+import { lockScroll } from '../lib/scrollLock'
+import { placeCometNear } from '../scene/explore/flight'
 import { useStore } from '../store/useStore'
 import { rig } from './rig'
 
@@ -46,7 +48,7 @@ export function openSystem(index: number) {
   }
 
   flight?.kill()
-  lockScroll(true)
+  lockScroll('warp', true)
   playCue('warp-in')
   rig.hopFrom = rig.hopTo = index
   rig.hop = 1
@@ -100,7 +102,7 @@ export function stepSystem(direction: 1 | -1) {
   openSystem((store.activeSystem + direction + count) % count)
 }
 
-/** Closes the panel and flies back to where the visitor was on the page. */
+/** Closes the panel and flies back to where the visitor was on the page (or to the comet, when exploring). */
 export function closeSystem() {
   const store = useStore.getState()
   if (store.activeSystem === null) return
@@ -113,8 +115,12 @@ export function closeSystem() {
     rig.hop = 1
     rig.warpFx = 0
     useStore.setState({ activeSystem: null })
-    lockScroll(false)
+    lockScroll('warp', false)
   }
+
+  // Exploring: the comet waits beside the system you leave (you may have hopped
+  // on from the one you flew into), and the camera flies back to it.
+  if (store.explore === 'on') placeCometNear(store.activeSystem)
 
   flight?.kill()
   if (calm()) {
@@ -138,13 +144,4 @@ function fxPulse(duration: number) {
     .timeline()
     .to(rig, { warpFx: 1, duration: duration * 0.45, ease: 'sine.in' })
     .to(rig, { warpFx: 0, duration: duration * 0.55, ease: 'sine.out' })
-}
-
-/**
- * Stops the page scrolling while visiting a system (otherwise scrolling would
- * move the scroll camera underneath the warp). `scrollbar-gutter: stable` in
- * index.css keeps the layout from shifting when the scrollbar hides.
- */
-function lockScroll(locked: boolean) {
-  document.documentElement.style.overflow = locked ? 'hidden' : ''
 }

@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { content } from '../../data/content'
 import { rig } from '../../journey/rig'
 import { openSystem } from '../../journey/warp'
+import { hold } from '../explore/flight'
 import { useStore } from '../../store/useStore'
 import { KIND_LABEL, planetSummary } from '../../data/describe'
 import { moveTooltip } from '../../ui/tooltipAnchor'
@@ -202,6 +203,9 @@ export function StarSystems() {
     const onClick = (event: MouseEvent) => {
       const state = live.current
       if (!state.browsing || isPageControl(event.target)) return
+      // Exploring, a press that was held or dragged steered the comet: not a click.
+      const explore = useStore.getState().explore
+      if (explore === 'leaving' || (explore === 'on' && hold.steered)) return
       // Fingers are less precise than a cursor, so taps get a bigger target.
       const reach = systemReach.map((r) => r * (pointer.type === 'touch' ? 1.3 : 1))
       const index = nearest(systemScreen, event.clientX, event.clientY, reach)

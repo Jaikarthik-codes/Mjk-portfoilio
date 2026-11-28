@@ -24,7 +24,7 @@ const CAPTIONS: Caption[] = [
 export function ImageCaption() {
   const [index, setIndex] = useState(0)
   const element = useRef<HTMLDivElement>(null)
-  const away = useStore((state) => state.activeSystem !== null)
+  const away = useStore((state) => state.activeSystem !== null || state.explore !== 'off')
   const ready = useStore((state) => state.introDone)
 
   // Follow the scroll every frame, but only re-render when the picture changes.

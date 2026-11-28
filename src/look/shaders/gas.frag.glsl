@@ -60,6 +60,11 @@ void main() {
   float r = length((vUv - 0.5) * 2.0);
   float mask = 1.0 - smoothstep(uFeather.x, uFeather.y, r);
   mask *= mask;   // a softer, longer fade
+  //    The round fade can still leave a little light at the middle of each
+  //    side, and a close camera (exploring the galaxy) would see the straight
+  //    edge there: fade the last few percent of the picture out as well.
+  vec2 side = min(vUv, 1.0 - vUv);
+  mask *= smoothstep(0.0, 0.07, min(side.x, side.y));
 
   // 5. Shade: darkest in the middle of the oval, fading out softly to its rim.
   float oval = length((vUv - uShade.xy) / uShade.zw);

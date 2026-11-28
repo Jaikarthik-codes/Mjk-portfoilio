@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { rig } from '../journey/rig'
 import { JOURNEY_END } from '../journey/sections'
 import { QUALITY_TIERS } from '../lib/device'
+import { comet, EXPLORE } from '../scene/explore/flight'
 import { PARTICLE_COUNT } from '../scene/config'
 import { useStore } from '../store/useStore'
 
@@ -21,9 +22,10 @@ export function DebugHud() {
 
   // Handles for poking at the experience from the browser console (and from
   // automated tests): e.g. stardust.gsap.globalTimeline.timeScale(0.2) plays
-  // every animation, warps included, at a fifth of the speed.
+  // every animation, warps included, at a fifth of the speed, and
+  // stardust.comet.position.set(x, y, 0.8) moves the comet while exploring.
   useEffect(() => {
-    Object.assign(window, { stardust: { rig, gsap, store: useStore } })
+    Object.assign(window, { stardust: { rig, gsap, store: useStore, comet, explore: EXPLORE } })
   }, [])
 
   const scrollToJourney = (value: number) => {

@@ -28,6 +28,13 @@ export const frameUniforms = {
   uPointerRadius: { value: MOTION.pointerRadius },
 }
 
+/**
+ * Something other than the cursor for the particles to make way for: the
+ * comet, while exploring (set by scene/explore/ExploreMode.tsx). Screen
+ * position -1..1, like `pointer`.
+ */
+export const pointerOverride = { active: false, x: 0, y: 0 }
+
 /** The same clock, for JavaScript. */
 export const clock = {
   get time() {
@@ -52,17 +59,18 @@ export function FrameTicker() {
 
     // Cursor gravity: follow the pointer with a little lag, and fade the push
     // in and out rather than switching it on and off.
+    const source = pointerOverride.active ? pointerOverride : pointer
     const smooth = frameUniforms.uPointer.value
     const strength = frameUniforms.uPointerStrength.value / MOTION.pointerStrength
     if (strength < 0.01) {
       // The push is invisible right now, so jump straight to the pointer.
-      smooth.set(pointer.x, pointer.y)
+      smooth.set(source.x, source.y)
     } else {
-      smooth.x = THREE.MathUtils.damp(smooth.x, pointer.x, 9, step)
-      smooth.y = THREE.MathUtils.damp(smooth.y, pointer.y, 9, step)
+      smooth.x = THREE.MathUtils.damp(smooth.x, source.x, 9, step)
+      smooth.y = THREE.MathUtils.damp(smooth.y, source.y, 9, step)
     }
     // (No cursor push with reduced motion.)
-    const target = pointer.active && !useStore.getState().calm ? 1 : 0
+    const target = (pointerOverride.active || pointer.active) && !useStore.getState().calm ? 1 : 0
     frameUniforms.uPointerStrength.value =
       THREE.MathUtils.damp(strength, target, 4, step) * MOTION.pointerStrength
   }, -2)

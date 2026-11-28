@@ -29,4 +29,8 @@ export const rig = {
   hopFrom: 0,
   hopTo: 0,
   hop: 1,
+
+  // ── Explore mode (see features/explore.ts) ─────────────────────────────────
+  /** 0 = the scroll camera, 1 = following the comet through the galaxy. */
+  explore: 0,
 }

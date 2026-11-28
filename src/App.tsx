@@ -7,6 +7,7 @@ import { Scene } from './scene/Scene'
 import { useStore } from './store/useStore'
 import { ConstellationTitles } from './ui/ConstellationTitles'
 import { DebugHud } from './ui/DebugHud'
+import { ExploreHud } from './ui/explore/ExploreHud'
 import { ImageCaption } from './ui/ImageCaption'
 import { Overlay } from './ui/Overlay'
 import { SystemPanel } from './ui/SystemPanel'
@@ -43,6 +44,8 @@ export default function App() {
       {/* The label beside stars and planets, and the panel a warp opens. */}
       <Tooltip />
       <SystemPanel />
+      {/* Explore mode's controls and cards (shown only while exploring). */}
+      <ExploreHud />
 
       {DEBUG && <DebugHud />}
     </>

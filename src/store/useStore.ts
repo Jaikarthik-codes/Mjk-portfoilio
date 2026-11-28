@@ -74,6 +74,17 @@ interface StardustState {
   /** The floating label, shared by stars and planets. */
   tooltip: TooltipContent | null
   setTooltip: (tooltip: TooltipContent | null) => void
+
+  // ── Explore mode (see features/explore.ts) ─────────────────────────────────
+  /**
+   * 'off' = the scroll journey; 'on' = flying the comet through the galaxy
+   * (including the camera's glide in); 'leaving' = gliding back to the page.
+   */
+  explore: 'off' | 'on' | 'leaving'
+  /** What the comet is near: a planetary system (its index), the hidden 'rogue' planet, or nothing. */
+  exploreNear: number | 'rogue' | null
+  /** True once the hidden rogue planet has been reached (this visit). */
+  rogueFound: boolean
 }
 
 export const useStore = create<StardustState>((set) => ({
@@ -112,4 +123,8 @@ export const useStore = create<StardustState>((set) => ({
 
   tooltip: null,
   setTooltip: (tooltip) => set({ tooltip }),
+
+  explore: 'off',
+  exploreNear: null,
+  rogueFound: false,
 }))

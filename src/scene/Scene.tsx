@@ -5,6 +5,7 @@ import { useStore } from '../store/useStore'
 import { CameraRig } from './CameraRig'
 import { CAMERA, QUALITY } from './config'
 import { Effects } from './Effects'
+import { ExploreMode } from './explore/ExploreMode'
 import { FrameTicker } from './frame'
 import { GasStack } from './GasStack'
 import { OverlayPass } from './overlay'
@@ -39,9 +40,11 @@ export function Scene({ references }: { references: ReferenceImages }) {
       // Antialiasing only smooths triangle edges; soft round points do not need it.
       gl={{ antialias: false, powerPreference: 'high-performance' }}
     >
-      {/* Shared clock and cursor first, then the camera: everything after sees this frame's values. */}
+      {/* Shared clock and cursor first, then the comet's flight (explore mode), then the
+          camera, which may follow it: everything after sees this frame's values. */}
       <FrameTicker />
       <PointerTracker />
+      <ExploreMode />
       <CameraRig />
 
       <GasStack references={references} />

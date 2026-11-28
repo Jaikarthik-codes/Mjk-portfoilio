@@ -59,6 +59,36 @@ export interface Chapter {
   body: string
 }
 
+/** Explore mode: flying a comet through the galaxy (see src/features/explore.ts). */
+export interface ExploreContent {
+  /** The button in the Worlds chapter, and the shorter one in the navigation. */
+  enter: string
+  navLabel: string
+  /** The heading while exploring (read out by screen readers too). */
+  title: string
+  /** How to fly: with a keyboard and mouse, and on a touch screen. */
+  keys: string
+  touch: string
+  /** A nudge toward the hidden planet, shown until it is found. */
+  teaser: string
+  leave: string
+  /** On a planetary system's preview card. */
+  flyIn: string
+  /**
+   * The rogue planet hidden in the dark beyond the galaxy's arms: a real one,
+   * with no star. Like the systems, it is not placed to scale.
+   */
+  rogue: {
+    name: string
+    kind: string
+    distance: string
+    summary: string
+    facts: [string, string]
+    /** A badge on its card: the reward for finding it. */
+    found: string
+  }
+}
+
 export interface Content {
   /** The site's name. Also spelled out in particles on the opening screen (keep it short). */
   title: string
@@ -76,6 +106,7 @@ export interface Content {
    * exactly as written (public/solar-system/, see the README).
    */
   next: { label: string; cta: string; href: string }
+  explore: ExploreContent
   /** One per picture, in scroll order: stardust, Crab, Helix, the sky, the galaxy, the Crab again. */
   captions: {
     stardust: Caption
@@ -132,6 +163,29 @@ export const content: Content = {
     label: 'The Solar System',
     cta: 'Continue to the Solar System',
     href: '/solar-system/page1.html',
+  },
+
+  explore: {
+    enter: 'Explore the galaxy',
+    navLabel: 'Explore',
+    title: 'Exploring the galaxy',
+    keys: 'W A S D or arrow keys to fly · Shift to go faster · or hold the mouse button to steer · Space to fly in · Esc to leave',
+    touch: 'Drag the stick, or hold anywhere, to fly · tap a card to fly in',
+    teaser: 'Somewhere beyond the arms, a planet drifts in the dark without a star.',
+    leave: 'Leave',
+    flyIn: 'Fly in',
+    rogue: {
+      name: 'PSO J318.5−22',
+      kind: 'Rogue planet',
+      distance: 'about 80 light-years',
+      summary:
+        'A world with no star: a young gas giant about eight times the mass of Jupiter, drifting alone through space. It still glows faintly with the heat left over from its birth, some 23 million years ago.',
+      facts: [
+        'Found in 2013 by the Pan-STARRS telescope in Hawaii. Astronomers still debate whether to call it a planet or a brown dwarf, something between a planet and a star.',
+        'Worlds like it may be common: a 2023 study estimates around 20 for every star in the Milky Way, most of them small. They are found when one drifts in front of a distant star and its gravity briefly brightens that star.',
+      ],
+      found: 'You found it',
+    },
   },
 
   captions: {

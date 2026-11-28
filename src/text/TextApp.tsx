@@ -102,6 +102,25 @@ export function TextApp() {
               )}
             </section>
           ))}
+          {/* The planet explore mode hides in the dark: here for anyone who cannot fly there. */}
+          <section aria-labelledby="rogue-heading" className="mt-9">
+            <h3 id="rogue-heading" className="text-xl font-normal text-white">
+              {content.explore.rogue.name}
+            </h3>
+            <p className="mt-1 font-mono text-[11px] uppercase tracking-[0.18em] text-ice/80">
+              {content.explore.rogue.kind} · {content.explore.rogue.distance}
+            </p>
+            <p className="mt-3 font-light leading-relaxed">{content.explore.rogue.summary}</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 font-light text-white/75 marker:text-ice/70">
+              {content.explore.rogue.facts.map((fact) => (
+                <li key={fact}>{fact}</li>
+              ))}
+            </ul>
+            <p className="mt-2 text-sm font-light text-white/55">
+              In the 3D version it hides in the dark beyond the galaxy’s arms, for you to find when you explore the galaxy.
+            </p>
+          </section>
+
           <p className="mt-8 text-sm font-light text-white/55">{chapters.worlds.note}</p>
           <Figure caption={captions.galaxy} />
         </Section>

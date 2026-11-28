@@ -85,3 +85,15 @@ export function getFocusFraming(portrait: boolean): { frame: [number, number]; s
     ? { frame: [2.5, 2.5 / 0.42], shift: [0, 0.46] }
     : { frame: [2.4 / 0.6, 3], shift: [-0.36, 0.02] }
 }
+
+/**
+ * Explore mode's view (see CameraRig): the comet seen from a little below and
+ * in front, so the galaxy recedes up the screen (radians; the galaxy faces
+ * the camera at 0) …
+ */
+export const EXPLORE_ELEVATION = -0.3
+
+/** … from as far away as keeps this width × height (world units) in shot: about half the galaxy. */
+export function getExploreFraming(portrait: boolean): [number, number] {
+  return portrait ? [6.4, 9] : [10, 8.4]
+}

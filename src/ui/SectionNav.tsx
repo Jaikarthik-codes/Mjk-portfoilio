@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { content } from '../data/content'
+import { enterExplore } from '../features/explore'
 import { leaveThroughBlack } from '../journey/leave'
 import { SECTION_IDS, type SectionId } from '../journey/sections'
 import { useStore } from '../store/useStore'
@@ -14,15 +15,19 @@ function goToSection(event: MouseEvent<HTMLAnchorElement>, id: SectionId) {
   history.replaceState(null, '', `#${id}`)
 }
 
+/** The small glass buttons in the top corner. */
+const PILL =
+  'rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/50 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-ice/70'
+
 /**
- * The floating navigation: the site's name in the corner, a link to the text
- * version in the other, and a column of dots, one per chapter, with the
- * current chapter's name beside its dot.
+ * The floating navigation: the site's name in the corner, buttons to explore
+ * the galaxy and for the text version in the other, and a column of dots,
+ * one per chapter, with the current chapter's name beside its dot.
  */
 export function SectionNav() {
   const current = useStore((state) => state.currentSection)
-  // Out of the way while visiting a planetary system (the page is inert then anyway).
-  const away = useStore((state) => state.activeSystem !== null)
+  // Out of the way while visiting a planetary system or exploring (the page is inert then anyway).
+  const away = useStore((state) => state.activeSystem !== null || state.explore !== 'off')
   const hide = `transition-opacity duration-500 ${away ? 'pointer-events-none opacity-0' : 'opacity-100'}`
 
   return (
@@ -35,13 +40,16 @@ export function SectionNav() {
         {content.title}
       </a>
 
-      {/* Always within reach: the whole story as plain text. */}
-      <a
-        href="/text/"
-        className={`${hide} fixed right-4 top-4 z-20 rounded-full border border-white/20 bg-white/5 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-white/85 backdrop-blur-sm transition-colors hover:border-white/50 hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-ice/70 sm:right-6 sm:top-6`}
-      >
-        Text version
-      </a>
+      {/* Always within reach: flying through the galaxy, and the whole story as plain text. */}
+      <div className={`${hide} fixed right-4 top-4 z-20 flex items-center gap-2 sm:right-6 sm:top-6`}>
+        <button type="button" onClick={enterExplore} className={PILL}>
+          <span aria-hidden="true" className="mr-1.5 text-ice">✦</span>
+          {content.explore.navLabel}
+        </button>
+        <a href="/text/" className={PILL}>
+          Text version
+        </a>
+      </div>
 
       <nav aria-label="Sections" className={`${hide} fixed right-2 top-1/2 z-20 -translate-y-1/2 sm:right-5`}>
         <ol className="flex flex-col items-end">

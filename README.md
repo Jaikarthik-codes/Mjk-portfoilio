@@ -11,7 +11,9 @@ scroll through, built from real astronomical images.
    1824 star atlas. Point at a star to see what it is and how far away.
 4. **Worlds** — a galaxy you can explore: fly into real planetary systems —
    the Solar System, Proxima Centauri, TRAPPIST-1, 51 Pegasi, Kepler-186,
-   Kepler-90 — and meet their planets.
+   Kepler-90 — and meet their planets. Or **explore the galaxy** yourself:
+   fly a comet from system to system, and look for the rogue planet hidden in
+   the dark beyond the arms (see below).
 5. **Rebirth** — a star collapses, flashes and explodes, and the cycle begins again.
 6. **The Solar System** — after the last chapter, the story goes on to a page
    of its own: the Sun with all eight planets circling it at their true pace
@@ -73,6 +75,34 @@ Star facts (type, distance, a note) sit with the star positions in
 `src/scene/sky/catalogue.ts`; six constellations are ready (Leo and Scorpius
 too), each with its atlas figure.
 
+## Explore mode
+
+"Explore the galaxy" (a button in the Worlds chapter, and in the top corner)
+leaves the scroll and hands you a comet:
+
+- **Fly** with W A S D or the arrow keys (Shift goes faster), or hold the
+  mouse button down to fly toward the pointer. On touch screens, drag the
+  on-screen joystick or hold a finger on the sky.
+- **Near a planetary system** a card appears: Space (or its button, or a
+  click on the system) flies in and opens the system's panel as usual.
+  Closing it brings you back to the comet, beside the system you were last at.
+- **Arrows** at the screen's edge point to the systems out of view.
+- **The secret:** PSO J318.5−22, a real rogue planet (a world with no star),
+  drifts in the dark beyond the top left of the galaxy. Its dim red glint
+  gives it away; reach it for its card. (Its facts are on the text version too.)
+- **Esc**, or Leave, glides back to the page.
+
+The camera follows the comet from a little below and in front, always
+looking at the galaxy nearly face-on: its gas is a photograph on a flat
+plane, so the comet flies over the disc rather than around it. With reduced
+motion the glides become cuts. The text and controls of the page are inert
+while you explore.
+
+The text for all of it is `content.explore` in `src/data/content.ts`.
+Speeds, reach and where the rogue planet hides are `EXPLORE` in
+`src/scene/explore/flight.ts`; how many tail particles and far stars each
+quality tier draws is `DETAIL` in `src/scene/explore/ExploreMode.tsx`.
+
 ## The Solar System page
 
 `public/solar-system/` is the first page of *A journey through the universe*,
@@ -115,7 +145,10 @@ src/
     useJourney.ts              the GSAP ScrollTrigger timeline + the opening Big Bang
     warp.ts                    flying to a planetary system, between systems, and back
     leave.ts                   fading to black before opening the Solar System page
-  lib/                         device detection, seeded random, hashing, font loading
+  features/
+    explore.ts                 explore mode: entering (from any chapter) and leaving
+    audio.ts                   hook for optional sound (not built)
+  lib/                         device detection, seeded random, hashing, font loading, the scroll lock
   ui/
     Overlay.tsx                the five HTML chapters
     sections/                  one component per chapter
@@ -124,6 +157,7 @@ src/
     ConstellationTitles.tsx    the titles under the constellations
     SystemPanel.tsx            the glass panel a flight opens (a native modal <dialog>)
     Tooltip.tsx                the label beside stars and planets
+    explore/                   explore mode's controls: keys and mouse, cards, edge arrows, the touch joystick
   text/                        the text version (/text/)
     DebugHud.tsx               the ?debug panel
   scene/
@@ -150,6 +184,10 @@ src/
       StarSystems.tsx          stars, planets, and their overlay orbits, dots and markers; hover and click to fly in
       shaders/                 orbit rings, planet dots and marker rings (overlay)
     warp/                      hyperspace streaks and the colour-fringing effect
+    explore/
+      flight.ts                the comet: how it moves, what it is near, where it waits
+      ExploreMode.tsx          the comet and its two tails, the far stars, the rogue planet
+      shaders/                 glow points (comet, tails, far stars) and the rogue planet
     shapeGenerators/           every shape: sampled from the pictures (index.ts), the name (text.ts), the star field (field.ts)
     shaders/
       particles.vert.glsl      the morph engine (start reading here)
@@ -241,18 +279,23 @@ and the flight times at the top of `src/journey/warp.ts`.
   buttons too, and focusing one describes it.
 - Each star in the sky's list is a button: focusing it with the keyboard
   lights it in the sky and shows its label.
+- Explore mode flies from the keyboard alone (arrow keys or W A S D, Space,
+  Escape). Entering moves focus to its title and leaving returns it to the
+  button you came from; the page behind is inert meanwhile, and what the comet
+  reaches is announced. The rogue planet's facts are also on the text version.
 - `/text/` tells the whole story as plain HTML — captions, every star's facts,
   every planet in a table — linked from the navigation on every screen.
 - With *reduced motion* switched on, the pictures are still: no drift, spin or
   twinkle, no cursor push, the Big Bang and the supernova flash are skipped,
   each picture dissolves into the next instead of flying, the constellations
-  appear fully drawn, the camera cuts rather than glides, and warps cut
-  straight to the system with no streaks or colour fringing.
+  appear fully drawn, the camera cuts rather than glides, warps cut
+  straight to the system with no streaks or colour fringing, and explore
+  mode cuts in and out and follows the comet without lag.
 
 ## History and next steps
 
 The engine began as a 3D portfolio (the last portfolio version is commit
 `cbbb453` in this repository's history) and was reworked into this story.
 
-- [ ] Explore mode: fly freely from system to system (hook in `src/features/explore.ts`)
+- [x] Explore mode: fly a comet from system to system, find the rogue planet
 - [ ] Loader, sound (optional — hook in `src/features/audio.ts`), final polish

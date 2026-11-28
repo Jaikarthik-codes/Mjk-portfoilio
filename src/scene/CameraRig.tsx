@@ -4,8 +4,9 @@ import * as THREE from 'three'
 import { content } from '../data/content'
 import { rig } from '../journey/rig'
 import { useStore } from '../store/useStore'
-import { CAMERA_ARCS, getCameraPoses, getFocusFraming } from './cameraPoses'
+import { CAMERA_ARCS, EXPLORE_ELEVATION, getCameraPoses, getExploreFraming, getFocusFraming } from './cameraPoses'
 import { CAMERA } from './config'
+import { comet } from './explore/flight'
 import { clock } from './frame'
 import { GALAXY_NORMAL } from './galaxyFrame'
 import { distanceToFit, getNameLayout } from './nameLayout'
@@ -60,7 +61,10 @@ export const cameraView = {
  * the Remnants pose to the Sky pose", and each frame this blends the two
  * neighbouring poses.
  *
- * During a warp, `rig.warp` blends that scroll pose with a close-up "focus"
+ * In explore mode, `rig.explore` blends that scroll pose into one that
+ * follows the comet across the galaxy (see features/explore.ts).
+ *
+ * During a warp, `rig.warp` blends that pose with a close-up "focus"
  * pose on one star system. Distance is blended on a logarithmic scale, so the
  * approach feels like constant acceleration rather than slowing to a crawl.
  */
@@ -85,6 +89,10 @@ export function CameraRig() {
 
   const systems = useMemo(() => layoutSystems(content.systems), [])
   const framing = useMemo(() => getFocusFraming(portrait), [portrait])
+  const exploreDistance = useMemo(() => {
+    const [width, height] = getExploreFraming(portrait)
+    return distanceToFit(width, height, aspect)
+  }, [aspect, portrait])
 
   // The direction the camera views every system from: on the same side as the
   // Worlds pose (so the warp does not swing around), raised to look down
@@ -148,7 +156,23 @@ export function CameraRig() {
     let roll = lerp(from.roll, to.roll, blend)
     cameraView.scrollDistance = distance
 
-    // ── 2. Blend toward a star system while warping ───────────────────────────
+    // ── 2. Explore mode: follow the comet ─────────────────────────────────────
+    // `rig.explore` blends the scroll pose into one that follows the comet
+    // across the galaxy, tilted a little so the disc recedes ahead (only a
+    // little: its gas is a flat picture). Reduced motion: a cut, no glide.
+    const explore = rig.explore
+    if (explore > 0) {
+      const k = calm ? (explore < 0.5 ? 0 : 1) : explore
+      azimuth = lerp(azimuth, 0, k)
+      elevation = lerp(elevation, EXPLORE_ELEVATION, k)
+      distance = Math.exp(lerp(Math.log(distance), Math.log(exploreDistance), k))
+      s.target.lerp(comet.view, k)
+      shiftX = lerp(shiftX, 0, k)
+      shiftY = lerp(shiftY, 0, k)
+      roll = lerp(roll, 0, k)
+    }
+
+    // ── 3. Blend toward a star system while warping ───────────────────────────
     const warp = rig.warp
     if (warp > 0) {
       const time = clock.time
@@ -179,16 +203,16 @@ export function CameraRig() {
     }
     warpView.focus = warp
 
-    // ── 3. Life: lean gently toward the cursor, and never sit perfectly still ──
-    // (Reduced motion: neither.)
-    const leanTarget = pointer.active && pointer.type !== 'touch' && !calm
+    // ── 4. Life: lean gently toward the cursor, and never sit perfectly still ──
+    // (Reduced motion: neither. Exploring: no lean, the mouse is steering.)
+    const leanTarget = pointer.active && pointer.type !== 'touch' && !calm && explore === 0
     lean.current.x = damp(lean.current.x, leanTarget ? pointer.x : 0, 2.5, delta)
     lean.current.y = damp(lean.current.y, leanTarget ? pointer.y : 0, 2.5, delta)
     const time = calm ? 0 : state.clock.elapsedTime
     azimuth += lean.current.x * PARALLAX[0] + Math.sin(time * 0.11) * 0.018
     elevation += lean.current.y * PARALLAX[1] + Math.cos(time * 0.09) * 0.012
 
-    // ── 4. Place the camera ───────────────────────────────────────────────────
+    // ── 5. Place the camera ───────────────────────────────────────────────────
     // A wider lens at warp speed: the classic "stretch" of jumping to hyperspace.
     const fov = CAMERA.fov + WARP_FOV * rig.warpFx
     if (Math.abs(camera.fov - fov) > 0.001) {
@@ -211,7 +235,7 @@ export function CameraRig() {
     camera.rotateZ(roll)
     camera.updateMatrixWorld()
 
-    // ── 5. Tell the warp effects which way we are flying ──────────────────────
+    // ── 6. Tell the warp effects which way we are flying ──────────────────────
     trackFlight(camera, delta, s)
   }, -1)
 
